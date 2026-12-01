@@ -354,7 +354,9 @@ with tabs[4]:
     st.markdown("- Differential expression: precomputed edgeR/limma-voom table bundled with the project; the app does not rerun R differential expression.\n- Machine-learning input: log2(CPM + 1) calculated from the integer count matrix.\n- Classifier evaluation: stratified cross-validation with feature selection performed within each fold.\n- Gene prioritisation: transparent percentile combination of adjusted p-value evidence and absolute log2 fold change.\n- Gene identifiers: Entrez Gene IDs; no unverified symbol mapping is performed.")
     st.markdown("**Important limitations**")
     st.markdown("- Only 54 samples are available (10 controls, 44 severe COVID-19); class imbalance and small sample size make model metrics uncertain.\n- No independent external validation cohort is bundled.\n- A classifier can learn cohort/batch effects rather than disease biology.\n- Gene prioritisation does not establish causality.\n- Functional enrichment was performed separately using the NCBI-based differential-expression results.")
-    st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?accwith tabs[5]:
+    st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE171110)")
+
+with tabs[5]:
     st.subheader("Verified functional enrichment analysis")
     st.write(
         "GO Biological Process, Molecular Function, Cellular Component and KEGG "
