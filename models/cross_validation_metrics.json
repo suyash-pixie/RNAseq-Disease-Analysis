@@ -1,0 +1,14 @@
+{
+  "logistic_regression": {
+    "test_accuracy": 0.9072727272727275,
+    "test_balanced_accuracy": 0.9430555555555555,
+    "test_f1": 0.9381372549019608,
+    "test_roc_auc": 0.9777777777777779
+  },
+  "random_forest": {
+    "test_accuracy": 0.9618181818181819,
+    "test_balanced_accuracy": 0.9375,
+    "test_f1": 0.9761403508771929,
+    "test_roc_auc": 0.9666666666666666
+  }
+}

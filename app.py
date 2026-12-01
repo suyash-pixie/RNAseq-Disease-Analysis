@@ -1,0 +1,413 @@
+from pathlib import Path
+import io, json, warnings
+import numpy as np
+import pandas as pd
+import streamlit as st
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.base import clone
+from sklearn.feature_selection import SelectKBest, f_classif
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (accuracy_score, balanced_accuracy_score, f1_score,
+                             roc_auc_score, confusion_matrix, ConfusionMatrixDisplay,
+                             RocCurveDisplay)
+from sklearn.model_selection import StratifiedKFold, cross_validate, cross_val_predict
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+import joblib
+
+ROOT = Path(__file__).parent
+DATA = ROOT / "data"
+RESULTS = DATA / "results_NCBI"
+
+st.set_page_config(page_title="RNA-Seq Disease Analysis", page_icon="🧬", layout="wide")
+st.title("🧬 RNA-Seq Disease Analysis Platform")
+st.caption("GSE171110 · Severe COVID-19 vs healthy controls · Statistical analysis + exploratory machine learning")
+
+@st.cache_data(show_spinner=False)
+def load_default():
+    counts = pd.read_csv(DATA / "gene_counts_NCBI.tsv", sep="\t", index_col=0)
+    meta = pd.read_csv(DATA / "coldata_NCBI.tsv", sep="\t")
+    deg = pd.read_csv(RESULTS / "DEG_all_NCBI.csv")
+    return counts, meta, deg
+
+
+def parse_uploads(count_file, meta_file, deg_file):
+    counts = pd.read_csv(count_file, sep="\t", index_col=0)
+    meta = pd.read_csv(meta_file, sep="\t")
+    deg = pd.read_csv(deg_file) if deg_file is not None else pd.DataFrame()
+    return counts, meta, deg
+
+with st.sidebar:
+    st.header("Data source")
+    use_uploaded = st.toggle("Use my own files", value=False)
+    if use_uploaded:
+        count_file = st.file_uploader("Gene counts TSV (genes × samples)", type=["tsv", "txt"])
+        meta_file = st.file_uploader("Metadata TSV", type=["tsv", "txt"])
+        deg_file = st.file_uploader("Optional DEG CSV", type=["csv"])
+    st.divider()
+    st.caption("Bundled demonstration dataset: NCBI reprocessed counts for GSE171110.")
+
+try:
+    if use_uploaded:
+        if count_file is None or meta_file is None:
+            st.info("Upload a count matrix and metadata file to begin. The count matrix must have gene IDs in its first column and sample accessions as column headers.")
+            st.stop()
+        counts, meta, deg = parse_uploads(count_file, meta_file, deg_file)
+    else:
+        counts, meta, deg = load_default()
+except Exception as e:
+    st.error(f"Could not load inputs: {e}")
+    st.stop()
+
+# Standardise identifiers and enforce sample alignment.
+counts.index = counts.index.astype(str)
+counts.columns = counts.columns.astype(str)
+meta = meta.copy()
+required_meta = {"geo_accession", "condition"}
+if not required_meta.issubset(meta.columns):
+    st.error(f"Metadata must contain columns: {sorted(required_meta)}")
+    st.stop()
+meta["geo_accession"] = meta["geo_accession"].astype(str)
+meta["condition"] = meta["condition"].astype(str)
+if meta.geo_accession.duplicated().any():
+    st.error("Metadata contains duplicate GEO accessions.")
+    st.stop()
+missing = sorted(set(meta.geo_accession) - set(counts.columns))
+extra = sorted(set(counts.columns) - set(meta.geo_accession))
+if missing:
+    st.error(f"Samples in metadata missing from count matrix: {missing[:10]}")
+    st.stop()
+counts = counts.loc[:, meta.geo_accession.tolist()]
+counts = counts.apply(pd.to_numeric, errors="coerce")
+if counts.isna().any().any() or (counts < 0).any().any():
+    st.error("Count matrix contains missing, non-numeric, or negative values.")
+    st.stop()
+if not np.allclose(counts.to_numpy(), np.round(counts.to_numpy())):
+    st.error("The selected matrix contains non-integer values. Use an appropriate count model or a validated normalised-expression workflow.")
+    st.stop()
+counts = counts.round().astype(np.int64)
+classes = sorted(meta.condition.unique())
+if set(classes) != {"Control", "Severe_COVID19"}:
+    st.error("This application currently expects exactly Control and Severe_COVID19 conditions.")
+    st.stop()
+
+# Convert raw counts to log2 CPM for exploratory ML. The feature selection step is fit inside each CV fold.
+lib_sizes = counts.sum(axis=0).replace(0, np.nan)
+cpm = counts.div(lib_sizes, axis=1) * 1_000_000
+logcpm = np.log2(cpm + 1)
+# Remove genes with no across-sample variation before ML feature selection.
+logcpm = logcpm.loc[logcpm.var(axis=1) > 0].copy()
+labels = (meta.set_index("geo_accession").loc[logcpm.columns, "condition"] == "Severe_COVID19").astype(int).to_numpy()
+
+n_control = int((meta.condition == "Control").sum())
+n_case = int((meta.condition == "Severe_COVID19").sum())
+
+# Main tabs
+tabs = st.tabs(["Overview", "Differential expression", "AI classification", "Gene prioritisation", "Data & methods", "Functional enrichment"])
+
+with tabs[0]:
+    st.subheader("Project overview")
+    c1,c2,c3,c4 = st.columns(4)
+    c1.metric("Samples", f"{len(meta)}")
+    c2.metric("Genes in matrix", f"{counts.shape[0]:,}")
+    c3.metric("Healthy controls", n_control)
+    c4.metric("Severe COVID-19", n_case)
+    st.markdown("This platform combines a precomputed edgeR/limma-voom differential-expression result with exploratory machine-learning models trained on the aligned NCBI integer count matrix.")
+    if not deg.empty and {"adj.P.Val", "logFC", "significance"}.issubset(deg.columns):
+        sig = deg[(deg["adj.P.Val"] < 0.05) & (deg["logFC"].abs() >= 1)]
+        a,b,c = st.columns(3)
+        a.metric("Significant DEGs", f"{len(sig):,}")
+        b.metric("Upregulated", f"{(sig.logFC > 0).sum():,}")
+        c.metric("Downregulated", f"{(sig.logFC < 0).sum():,}")
+    if (RESULTS / "volcano_NCBI.png").exists():
+        st.image(str(RESULTS / "volcano_NCBI.png"), caption="Volcano plot from the bundled NCBI differential-expression analysis", use_container_width=True)
+    st.warning("Research/education use only. This small, imbalanced cohort is not suitable for clinical diagnosis or claims of clinical prediction performance.")
+
+with tabs[1]:
+    st.subheader("Differential expression results")
+    if deg.empty or not {"adj.P.Val", "logFC", "gene_id"}.issubset(deg.columns):
+        st.info("No compatible DEG table was uploaded. The bundled DEG table is available when using the included project data.")
+    else:
+        max_fdr = st.slider("Adjusted p-value threshold", 0.001, 0.10, 0.05, 0.001)
+        min_fc = st.slider("Absolute log2 fold-change threshold", 0.0, 3.0, 1.0, 0.1)
+        filt = deg[(deg["adj.P.Val"] <= max_fdr) & (deg["logFC"].abs() >= min_fc)].copy()
+        filt["direction"] = np.where(filt.logFC > 0, "Up", "Down")
+        x,y,z = st.columns(3)
+        x.metric("DEGs passing filters", f"{len(filt):,}")
+        y.metric("Up", f"{(filt.direction=='Up').sum():,}")
+        z.metric("Down", f"{(filt.direction=='Down').sum():,}")
+        if "P.Value" in deg.columns:
+            fig, ax = plt.subplots(figsize=(9,5))
+            colors = np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC >= min_fc), "#c0392b",
+                     np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC <= -min_fc), "#2874a6", "#bfc5ca"))
+            ax.scatter(deg.logFC, -np.log10(np.maximum(deg["P.Value"], 1e-300)), c=colors, s=8, alpha=.65)
+            ax.set_xlabel("log2 fold change (Severe COVID-19 vs Control)")
+            ax.set_ylabel("−log10 nominal p-value")
+            ax.set_title("Differential expression")
+            st.pyplot(fig)
+            plt.close(fig)
+        st.dataframe(filt.sort_values("adj.P.Val").head(500), use_container_width=True)
+        st.download_button("Download filtered DEG table", filt.to_csv(index=False), "filtered_DEGs.csv", "text/csv")
+        for fn, cap in [("PCA_NCBI.png","PCA"),("top30_heatmap_NCBI.png","Top 30 gene heatmap")]:
+            if (RESULTS/fn).exists():
+                st.image(str(RESULTS/fn), caption=cap, use_container_width=True)
+
+with tabs[2]:
+    st.subheader("AI module 1 — disease classification")
+    st.write("Models estimate whether a sample resembles the Control or Severe_COVID19 group based on expression features. All feature selection and scaling occur within cross-validation folds to reduce information leakage.")
+    st.caption("Exploratory cohort classifier only. Cross-validation estimates may be unstable with 10 controls and 44 cases.")
+    if not use_uploaded:
+        st.markdown("**Pre-trained GSE171110 model artifacts**")
+        mc1, mc2 = st.columns(2)
+        for col, filename, label in [(mc1, "logistic_regression.joblib", "Logistic regression model"), (mc2, "random_forest.joblib", "Random forest model")]:
+            model_path = ROOT / "models" / filename
+            if model_path.exists():
+                col.download_button(f"Download {label}", model_path.read_bytes(), filename, "application/octet-stream")
+        st.caption("These artifacts were fitted on all 54 study samples after cross-validation. Use only as reproducible research examples; they are not clinically validated.")
+        st.markdown("**Predict uploaded sample(s) with a bundled model**")
+        pred_file = st.file_uploader("Upload new raw integer counts TSV (GeneID in first column; one or more sample columns)", type=["tsv", "txt"], key="new_sample_counts")
+        pred_model = st.selectbox("Pre-trained model for prediction", ["Logistic regression", "Random forest"], key="pred_model")
+        if pred_file is not None and st.button("Classify uploaded sample(s)"):
+            try:
+                new_counts = pd.read_csv(pred_file, sep="\t", index_col=0)
+                new_counts.index = new_counts.index.astype(str)
+                new_counts = new_counts.apply(pd.to_numeric, errors="coerce")
+                if new_counts.isna().any().any() or (new_counts < 0).any().any() or not np.allclose(new_counts.to_numpy(), np.round(new_counts.to_numpy())):
+                    raise ValueError("Uploaded matrix must contain non-negative integer raw counts only.")
+                model_file = ROOT / "models" / ("logistic_regression.joblib" if pred_model == "Logistic regression" else "random_forest.joblib")
+                model_bundle = joblib.load(model_file)
+                required_ids = model_bundle["feature_ids"]
+                absent = sorted(set(required_ids) - set(new_counts.index))
+                if absent:
+                    raise ValueError(f"Uploaded matrix is missing {len(absent)} model gene IDs; first missing IDs: {absent[:8]}")
+                new_counts = new_counts.loc[required_ids]
+                new_lib = new_counts.sum(axis=0).replace(0, np.nan)
+                new_x = np.log2(new_counts.div(new_lib, axis=1) * 1_000_000 + 1).T.to_numpy()
+                pred = model_bundle["model"].predict(new_x)
+                prob = model_bundle["model"].predict_proba(new_x)[:, 1]
+                pred_table = pd.DataFrame({"sample": new_counts.columns, "predicted_group": np.where(pred == 1, "Severe_COVID19", "Control"), "probability_severe_COVID19": prob})
+                st.dataframe(pred_table, use_container_width=True)
+                st.download_button("Download sample predictions", pred_table.to_csv(index=False), "sample_classification_predictions.csv", "text/csv")
+                st.warning("Predictions are exploratory and may not generalise across sequencing platforms, batches, populations or preprocessing pipelines. Do not use for diagnosis.")
+            except Exception as exc:
+                st.error(f"Prediction could not be completed: {exc}")
+    model_choice = st.selectbox("Classifier", ["Logistic regression", "Random forest"])
+    k = st.slider("Number of genes selected within each training fold", 5, 100, 30, 5)
+    if st.button("Evaluate and train classifier", type="primary"):
+        min_class = int(np.bincount(labels).min())
+        n_splits = min(5, min_class)
+        if n_splits < 2:
+            st.error("At least two samples per class are required.")
+        else:
+            if model_choice == "Logistic regression":
+                estimator = Pipeline([
+                    ("select", SelectKBest(score_func=f_classif, k=min(k, logcpm.shape[0]))),
+                    ("scale", StandardScaler()),
+                    ("model", LogisticRegression(class_weight="balanced", max_iter=3000, solver="liblinear", random_state=42))
+                ])
+            else:
+                estimator = Pipeline([
+                    ("select", SelectKBest(score_func=f_classif, k=min(k, logcpm.shape[0]))),
+                    ("model", RandomForestClassifier(n_estimators=500, class_weight="balanced_subsample", min_samples_leaf=2, random_state=42, n_jobs=-1))
+                ])
+            cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
+            scoring = {"accuracy":"accuracy", "balanced_accuracy":"balanced_accuracy", "f1":"f1", "roc_auc":"roc_auc"}
+            with st.spinner("Running stratified cross-validation and fitting final model..."):
+                cvres = cross_validate(estimator, logcpm.T.to_numpy(), labels, cv=cv, scoring=scoring, return_train_score=False)
+                pred = cross_val_predict(estimator, logcpm.T.to_numpy(), labels, cv=cv, method="predict")
+                prob = cross_val_predict(estimator, logcpm.T.to_numpy(), labels, cv=cv, method="predict_proba")[:,1]
+                final_model = clone(estimator).fit(logcpm.T.to_numpy(), labels)
+            metrics = {m: float(np.mean(cvres["test_"+m])) for m in scoring}
+            m1,m2,m3,m4 = st.columns(4)
+            m1.metric("CV accuracy", f"{metrics['accuracy']:.3f}")
+            m2.metric("CV balanced accuracy", f"{metrics['balanced_accuracy']:.3f}")
+            m3.metric("CV F1", f"{metrics['f1']:.3f}")
+            m4.metric("CV ROC-AUC", f"{metrics['roc_auc']:.3f}")
+            fig, ax = plt.subplots(figsize=(5,4))
+            ConfusionMatrixDisplay(confusion_matrix(labels, pred, labels=[0,1], normalize="true"), display_labels=["Control","Severe COVID-19"]).plot(ax=ax, cmap="Blues", values_format=".2f", colorbar=False)
+            ax.set_title("Out-of-fold confusion matrix (row-normalised)")
+            st.pyplot(fig); plt.close(fig)
+            fig, ax = plt.subplots(figsize=(5,4))
+            RocCurveDisplay.from_predictions(labels, prob, ax=ax)
+            ax.plot([0,1],[0,1],"--",color="grey")
+            ax.set_title("Out-of-fold ROC curve")
+            st.pyplot(fig); plt.close(fig)
+            # Selected genes from final full-data fit; explicitly descriptive, not unbiased feature validation.
+            selected_idx = final_model.named_steps["select"].get_support(indices=True)
+            selected_genes = logcpm.index[selected_idx].astype(str).tolist()
+            st.write("Genes selected by the final model fit on all available samples (descriptive; not independent validation):")
+            st.dataframe(pd.DataFrame({"GeneID":selected_genes}), use_container_width=True)
+            bundle = {"model":final_model, "feature_ids":logcpm.index.astype(str).tolist(), "selected_gene_ids":selected_genes,
+                      "class_names":{"0":"Control","1":"Severe_COVID19"}, "model_name":model_choice,
+                      "cv_metrics":metrics, "training_note":"Trained on GSE171110; not clinically validated."}
+            bio = io.BytesIO(); joblib.dump(bundle, bio)
+            st.download_button("Download trained model (.joblib)", bio.getvalue(), "rnaseq_classifier.joblib", "application/octet-stream")
+            st.download_button("Download CV metrics", pd.DataFrame([metrics]).to_csv(index=False), "classifier_cv_metrics.csv", "text/csv")
+
+with tabs[3]:
+    st.subheader("AI module 2 — disease-associated gene prioritisation")
+    st.write("Ranks genes using statistical evidence and effect size from the differential-expression table. This is a prioritisation aid, not proof of causality or a biomarker claim.")
+    if deg.empty or not {"gene_id","logFC","adj.P.Val"}.issubset(deg.columns):
+        st.info("Upload a compatible DEG CSV to enable gene prioritisation.")
+    else:
+        g = deg.copy()
+        g["gene_id"] = g.gene_id.astype(str)
+        g["fdr_score"] = -np.log10(g["adj.P.Val"].clip(lower=1e-300))
+        g["effect_score"] = g.logFC.abs()
+
+        # Keep widget values and calculated results across Streamlit reruns.
+        rank_model_name = st.selectbox(
+            "Model used for feature evidence",
+            ["Random forest", "Logistic regression"],
+            key="rank_model_name",
+        )
+        rank_k = st.slider(
+            "Features used by prioritisation model", 10, 100, 30, 10,
+            key="rank_k",
+        )
+
+        if st.button("Calculate ML-assisted gene ranking", key="calculate_gene_ranking"):
+            if rank_model_name == "Random forest":
+                rank_est = Pipeline([
+                    ("select", SelectKBest(f_classif, k=min(rank_k, logcpm.shape[0]))),
+                    ("model", RandomForestClassifier(n_estimators=500, class_weight="balanced_subsample", min_samples_leaf=2, random_state=42, n_jobs=-1))
+                ])
+            else:
+                rank_est = Pipeline([
+                    ("select", SelectKBest(f_classif, k=min(rank_k, logcpm.shape[0]))),
+                    ("scale", StandardScaler()),
+                    ("model", LogisticRegression(class_weight="balanced", max_iter=3000, solver="liblinear", random_state=42))
+                ])
+            with st.spinner("Fitting exploratory feature-ranking model..."):
+                rank_est.fit(logcpm.T.to_numpy(), labels)
+            chosen = rank_est.named_steps["select"].get_support(indices=True)
+            chosen_ids = logcpm.index[chosen].astype(str).tolist()
+            fitted = rank_est.named_steps["model"]
+            if rank_model_name == "Random forest":
+                imp = fitted.feature_importances_
+            else:
+                imp = np.abs(fitted.coef_.ravel())
+            imp_df = pd.DataFrame({"gene_id": chosen_ids, "model_importance": imp})
+            result = g.merge(imp_df, on="gene_id", how="left")
+            # Genes not selected by SelectKBest have no model importance; display them as 0.
+            result["model_importance"] = result["model_importance"].fillna(0.0)
+            result["model_score"] = result["model_importance"].rank(pct=True)
+            result["priority_score"] = (
+                0.4*result.fdr_score.rank(pct=True)
+                + 0.3*result.effect_score.rank(pct=True)
+                + 0.3*result.model_score
+            )
+            result["direction"] = np.where(
+                result.logFC > 0, "Higher in Severe_COVID19", "Lower in Severe_COVID19"
+            )
+            st.session_state["ranked_gene_results"] = result.sort_values(
+                "priority_score", ascending=False
+            ).reset_index(drop=True)
+            st.session_state["ranked_gene_model"] = rank_model_name
+            st.session_state["ranked_gene_k"] = rank_k
+            # Start each newly calculated ranking at 50 candidates; later slider changes persist.
+            st.session_state["rank_topn"] = 50
+
+        ranked_all = st.session_state.get("ranked_gene_results")
+        if ranked_all is not None:
+            calculated_model = st.session_state.get("ranked_gene_model", "Unknown")
+            calculated_k = st.session_state.get("ranked_gene_k", "Unknown")
+            st.caption(f"Displayed ranking was calculated with {calculated_model} using {calculated_k} selected features.")
+            topn = st.slider(
+                "Number of candidate genes", 10, 200, 50, 10,
+                key="rank_topn",
+            )
+            ranked = ranked_all.head(topn).copy()
+            show_cols = ["gene_id","logFC","adj.P.Val","direction","model_importance","priority_score"]
+            if "P.Value" in ranked.columns:
+                show_cols.insert(3, "P.Value")
+            st.dataframe(ranked[show_cols], use_container_width=True)
+            st.download_button(
+                "Download ML-assisted prioritised genes",
+                ranked.to_csv(index=False),
+                "prioritised_disease_associated_genes.csv",
+                "text/csv",
+                key="download_prioritised_genes",
+            )
+            st.info("The model importance is calculated using all 54 samples and is exploratory/in-sample. It is not independent feature validation or proof of causality. Gene IDs are Entrez IDs; no unverified symbols are inferred.")
+        else:
+            st.info("Click **Calculate ML-assisted gene ranking** to combine differential-expression evidence with model-derived feature importance.")
+
+with tabs[4]:
+    st.subheader("Data validation and methods")
+    st.markdown("**Input validation performed in the app**")
+    checks = {
+        "Unique metadata GEO accessions": bool(meta.geo_accession.is_unique),
+        "All metadata samples found in matrix": len(missing)==0,
+        "No missing count values": not counts.isna().any().any(),
+        "Non-negative integer counts": bool((counts.to_numpy() >= 0).all() and np.allclose(counts.to_numpy(), np.round(counts.to_numpy()))),
+        "Expected two study groups": set(classes)=={"Control","Severe_COVID19"}
+    }
+    for name, ok in checks.items():
+        st.write(("✅ " if ok else "❌ ")+name)
+    st.markdown("**Methods**")
+    st.markdown("- Differential expression: precomputed edgeR/limma-voom table bundled with the project; the app does not rerun R differential expression.\n- Machine-learning input: log2(CPM + 1) calculated from the integer count matrix.\n- Classifier evaluation: stratified cross-validation with feature selection performed within each fold.\n- Gene prioritisation: transparent percentile combination of adjusted p-value evidence and absolute log2 fold change.\n- Gene identifiers: Entrez Gene IDs; no unverified symbol mapping is performed.")
+    st.markdown("**Important limitations**")
+    st.markdown("- Only 54 samples are available (10 controls, 44 severe COVID-19); class imbalance and small sample size make model metrics uncertain.\n- No independent external validation cohort is bundled.\n- A classifier can learn cohort/batch effects rather than disease biology.\n- Gene prioritisation does not establish causality.\n- Functional enrichment was performed separately using the NCBI-based differential-expression results.")
+    st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE171110)")
+
+with tabs[5]:
+    st.subheader("Functional enrichment analysis")
+    st.write(
+        "Explore enriched Gene Ontology and pathway terms "
+        "identified from the NCBI-based differential-expression results."
+    )
+
+    enrichment_dir = RESULTS / "enrichment"
+
+    enrichment_files = {
+        "All significant genes": "all_significant_enrichment.csv",
+        "Upregulated genes": "upregulated_enrichment.csv",
+        "Downregulated genes": "downregulated_enrichment.csv",
+    }
+
+    selected_group = st.selectbox(
+        "Gene group",
+        list(enrichment_files.keys())
+    )
+
+    selected_file = enrichment_dir / enrichment_files[selected_group]
+
+    if not selected_file.exists():
+        st.warning(f"Enrichment file not found: {selected_file.name}")
+    else:
+        enrichment = pd.read_csv(selected_file)
+        
+
+        if enrichment.empty:
+            st.info("No enriched terms were returned for this group.")
+        else:
+            st.metric("Enriched terms", len(enrichment))
+            top_terms = enrichment.nsmallest(15, "p_value").sort_values(
+                "p_value", ascending=False
+            )
+
+            top_terms["minus_log10_p"] = -np.log10(
+                top_terms["p_value"].clip(lower=1e-300)
+            )
+
+            fig, ax = plt.subplots(figsize=(10, 7))
+            ax.barh(top_terms["name"], top_terms["minus_log10_p"])
+            ax.set_xlabel("-log10(p-value)")
+            ax.set_ylabel("Enriched pathway")
+            ax.set_title("Top 15 Enriched Pathways")
+            fig.tight_layout()
+
+            st.pyplot(fig)
+            plt.close(fig)
+            st.dataframe(enrichment, width="stretch")
+            st.download_button(
+                "Download enrichment results",
+                enrichment.to_csv(index=False),
+                selected_file.name,
+                "text/csv"
+            )
