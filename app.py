@@ -126,7 +126,7 @@ with tabs[0]:
         c.metric("Downregulated", f"{(sig.logFC < 0).sum():,}")
     if (RESULTS / "volcano_NCBI.png").exists():
         st.image(str(RESULTS / "volcano_NCBI.png"), caption="Volcano plot from the bundled NCBI differential-expression analysis", use_container_width=True)
-    st.warning("Research/education use only. This small, imbalanced cohort is not suitable for clinical diagnosis or claims of clinical prediction performance.")
+
 
 with tabs[1]:
     st.subheader("Differential expression results")
