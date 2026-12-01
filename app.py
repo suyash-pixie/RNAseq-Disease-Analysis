@@ -18,6 +18,7 @@ from sklearn.model_selection import StratifiedKFold, cross_validate, cross_val_p
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 import joblib
+import zipfile
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
@@ -353,61 +354,104 @@ with tabs[4]:
     st.markdown("- Differential expression: precomputed edgeR/limma-voom table bundled with the project; the app does not rerun R differential expression.\n- Machine-learning input: log2(CPM + 1) calculated from the integer count matrix.\n- Classifier evaluation: stratified cross-validation with feature selection performed within each fold.\n- Gene prioritisation: transparent percentile combination of adjusted p-value evidence and absolute log2 fold change.\n- Gene identifiers: Entrez Gene IDs; no unverified symbol mapping is performed.")
     st.markdown("**Important limitations**")
     st.markdown("- Only 54 samples are available (10 controls, 44 severe COVID-19); class imbalance and small sample size make model metrics uncertain.\n- No independent external validation cohort is bundled.\n- A classifier can learn cohort/batch effects rather than disease biology.\n- Gene prioritisation does not establish causality.\n- Functional enrichment was performed separately using the NCBI-based differential-expression results.")
-    st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE171110)")
-
-with tabs[5]:
-    st.subheader("Functional enrichment analysis")
+    st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?accwith tabs[5]:
+    st.subheader("Verified functional enrichment analysis")
     st.write(
-        "Explore enriched Gene Ontology and pathway terms "
-        "identified from the NCBI-based differential-expression results."
+        "GO Biological Process, Molecular Function, Cellular Component and KEGG "
+        "enrichment calculated from the NCBI-based GSE171110 differential-expression results."
     )
 
-    enrichment_dir = RESULTS / "enrichment"
-
-    enrichment_files = {
-        "All significant genes": "all_significant_enrichment.csv",
-        "Upregulated genes": "upregulated_enrichment.csv",
-        "Downregulated genes": "downregulated_enrichment.csv",
+    enrichment_archive = ROOT / "NCBI_verified_enrichment_results.zip"
+    enrichment_map = {
+        "GO Biological Process": {
+            "All significant DEGs": "GO_BP_all_DEGs.csv",
+            "Upregulated DEGs": "GO_BP_upregulated.csv",
+            "Downregulated DEGs": "GO_BP_downregulated.csv",
+        },
+        "GO Molecular Function": {
+            "All significant DEGs": "GO_MF_all_DEGs.csv",
+            "Upregulated DEGs": "GO_MF_upregulated.csv",
+            "Downregulated DEGs": "GO_MF_downregulated.csv",
+        },
+        "GO Cellular Component": {
+            "All significant DEGs": "GO_CC_all_DEGs.csv",
+            "Upregulated DEGs": "GO_CC_upregulated.csv",
+            "Downregulated DEGs": "GO_CC_downregulated.csv",
+        },
+        "KEGG pathways": {
+            "All significant DEGs": "KEGG_all_DEGs.csv",
+            "Upregulated DEGs": "KEGG_upregulated.csv",
+            "Downregulated DEGs": "KEGG_downregulated.csv",
+        },
     }
 
-    selected_group = st.selectbox(
-        "Gene group",
-        list(enrichment_files.keys())
-    )
-
-    selected_file = enrichment_dir / enrichment_files[selected_group]
-
-    if not selected_file.exists():
-        st.warning(f"Enrichment file not found: {selected_file.name}")
+    if not enrichment_archive.exists():
+        st.error("Verified enrichment archive is missing from the repository.")
     else:
-        enrichment = pd.read_csv(selected_file)
-        
+        ontology = st.selectbox("Enrichment database", list(enrichment_map.keys()))
+        gene_group = st.selectbox(
+            "Gene group",
+            ["All significant DEGs", "Upregulated DEGs", "Downregulated DEGs"],
+        )
+        result_name = enrichment_map[ontology][gene_group]
 
-        if enrichment.empty:
-            st.info("No enriched terms were returned for this group.")
-        else:
-            st.metric("Enriched terms", len(enrichment))
-            top_terms = enrichment.nsmallest(15, "p_value").sort_values(
-                "p_value", ascending=False
-            )
+        try:
+            with zipfile.ZipFile(enrichment_archive, "r") as archive:
+                enrichment = pd.read_csv(archive.open(result_name))
+                mapping = pd.read_csv(archive.open("gene_mapping_and_input_counts.csv"))
+                provenance = archive.read("analysis_provenance.txt").decode("utf-8")
+        except Exception as exc:
+            st.error(f"Could not load verified enrichment results: {exc}")
+            enrichment = pd.DataFrame()
+            mapping = pd.DataFrame()
+            provenance = ""
 
-            top_terms["minus_log10_p"] = -np.log10(
-                top_terms["p_value"].clip(lower=1e-300)
-            )
+        if not enrichment.empty:
+            fdr_col = "p.adjust"
+            desc_col = "Description"
+            if fdr_col not in enrichment.columns or desc_col not in enrichment.columns:
+                st.error("The enrichment table is missing expected adjusted-p-value or description columns.")
+            else:
+                enrichment[fdr_col] = pd.to_numeric(enrichment[fdr_col], errors="coerce")
+                sig_enrichment = enrichment[enrichment[fdr_col] < 0.05].copy()
+                a, b, c = st.columns(3)
+                a.metric("Significant terms (BH < 0.05)", f"{len(sig_enrichment):,}")
+                b.metric("Terms tested", f"{len(enrichment):,}")
+                c.metric("Mapped genes in selected set", f"{int(enrichment['DESize'].iloc[0]):,}" if "DESize" in enrichment.columns else "—")
 
-            fig, ax = plt.subplots(figsize=(10, 7))
-            ax.barh(top_terms["name"], top_terms["minus_log10_p"])
-            ax.set_xlabel("-log10(p-value)")
-            ax.set_ylabel("Enriched pathway")
-            ax.set_title("Top 15 Enriched Pathways")
-            fig.tight_layout()
+                st.caption("Results are ranked by Benjamini–Hochberg adjusted p-value. The chart displays the 15 strongest significant terms.")
+                if not sig_enrichment.empty:
+                    top_terms = sig_enrichment.nsmallest(15, fdr_col).sort_values(fdr_col, ascending=True)
+                    top_terms["minus_log10_fdr"] = -np.log10(top_terms[fdr_col].clip(lower=1e-300))
+                    fig, ax = plt.subplots(figsize=(10, 7))
+                    ax.barh(top_terms[desc_col][::-1], top_terms["minus_log10_fdr"][::-1])
+                    ax.set_xlabel("-log10(BH-adjusted p-value)")
+                    ax.set_ylabel("Enriched term")
+                    ax.set_title(f"Top enriched terms — {ontology} ({gene_group})")
+                    fig.tight_layout()
+                    st.pyplot(fig)
+                    plt.close(fig)
+                    st.dataframe(sig_enrichment.sort_values(fdr_col), use_container_width=True)
+                else:
+                    st.info("No terms met the BH-adjusted p-value < 0.05 threshold for this selection.")
 
-            st.pyplot(fig)
-            plt.close(fig)
-            st.dataframe(enrichment, width="stretch")
-            st.download_button(
-                "Download enrichment results",
-                enrichment.to_csv(index=False),
-                selected_file.name,
-                "text/csv"
-            )
+                st.download_button(
+                    "Download selected enrichment table",
+                    enrichment.to_csv(index=False),
+                    result_name,
+                    "text/csv",
+                )
+
+        if not mapping.empty:
+            with st.expander("Gene mapping and analysis details"):
+                st.dataframe(mapping, use_container_width=True)
+                st.text(provenance)
+                st.caption(
+                    "Foreground: adjusted p-value < 0.05 and |log2 fold change| ≥ 1. "
+                    "Background: all tested genes successfully mapped to Entrez IDs. "
+                    "Multiple testing correction: Benjamini–Hochberg."
+                )
+        st.warning(
+            "Functional enrichment indicates over-representation, not causality. "
+            "Interpret pathway labels in the context of this single, small and imbalanced cohort."
+        )
