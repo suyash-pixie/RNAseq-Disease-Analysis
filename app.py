@@ -52,7 +52,8 @@ def parse_uploads(count_file, meta_file, deg_file):
     return counts, meta, deg
 
 with st.sidebar:
-    st.header("Analysis input")
+    st.header("Study workspace")
+    st.caption("GSE171110 · Severe COVID-19 vs healthy controls")
     use_uploaded = st.toggle("Use a custom dataset", value=False)
     if use_uploaded:
         count_file = st.file_uploader("Gene counts TSV (genes × samples)", type=["tsv", "txt"])
@@ -134,6 +135,7 @@ tabs = st.tabs(["Overview", "Differential expression", "Classification", "Gene p
 
 with tabs[0]:
     st.subheader("Project overview")
+    st.markdown("**Research question**  \\nWhich expression changes and biological annotations distinguish severe COVID-19 samples from healthy controls in the selected public RNA-seq dataset?")
     c1,c2,c3,c4 = st.columns(4)
     c1.metric("Samples", f"{len(meta)}")
     c2.metric("Genes in matrix", f"{counts.shape[0]:,}")
@@ -184,7 +186,12 @@ with tabs[1]:
 with tabs[2]:
     st.subheader("Classification model evaluation")
     st.write("Models estimate whether a sample resembles the Control or Severe_COVID19 group based on expression features. Supervised feature selection and scaling are fitted within each training fold to reduce information leakage.")
-    st.caption("Five-fold stratified cross-validation is used. With only 10 controls, each test fold contains about two controls, so estimates can change noticeably with individual samples.")
+    n_splits_display = min(5, int(np.bincount(labels).min()))
+    st.caption(
+        f"{n_splits_display}-fold stratified cross-validation is used for the current inputs "
+        f"({n_control} controls and {n_case} severe cases). Each test fold therefore contains "
+        f"only a small number of controls, so estimates can change noticeably with individual samples."
+    )
     if not use_uploaded:
         st.markdown("**Pre-trained GSE171110 model artifacts**")
         mc1, mc2 = st.columns(2)
@@ -395,6 +402,11 @@ with tabs[5]:
     st.write(
         "GO Biological Process, Molecular Function, Cellular Component and KEGG results "
         "from the bundled NCBI-based GSE171110 differential-expression analysis."
+    )
+    st.caption(
+        "Enrichment highlights annotations represented more often in the selected gene set "
+        "than expected from the analysis background. A pathway label does not mean that the "
+        "disease named in that pathway was present in the study participants."
     )
     if use_uploaded:
         st.info("These enrichment results belong to the bundled GSE171110 analysis. Uploading a custom dataset does not recalculate them.")
