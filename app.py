@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 
 # Warm neutral styling shared by the app's Matplotlib figures.
 import seaborn as sns
@@ -19,12 +20,16 @@ from sklearn.metrics import (accuracy_score, balanced_accuracy_score, f1_score,
 from sklearn.model_selection import StratifiedKFold, cross_validate, cross_val_predict
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.decomposition import PCA
 import joblib
 import zipfile
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 RESULTS = DATA / "results_NCBI"
+
+# Consistent study-group colours in sample-level plots.
+GROUP_COLORS = {"Control": "#2874A6", "Severe_COVID19": "#C0392B"}
 
 st.set_page_config(page_title="Severe COVID-19 | RNA-Seq Explorer", page_icon="🧬", layout="wide")
 st.markdown("""
@@ -246,12 +251,36 @@ with tabs[1]:
             plt.close(fig)
         st.dataframe(filt.sort_values("adj.P.Val").head(500), use_container_width=True)
         st.download_button("Download filtered DEG table", filt.to_csv(index=False), "filtered_DEGs.csv", "text/csv")
-        if not use_uploaded:
-            for fn, cap in [("PCA_NCBI.png","PCA of the bundled GSE171110 samples"),("top30_heatmap_NCBI.png","Top 30 genes in the bundled GSE171110 analysis")]:
-                if (RESULTS/fn).exists():
-                    st.image(str(RESULTS/fn), caption=cap, use_container_width=True)
-        else:
-            st.caption("The PCA and heatmap shown with the default dataset are not regenerated for custom uploads.")
+        # Recompute PCA for the active dataset so sample colours and legend match metadata.
+        pca = PCA(n_components=2)
+        pca_scores = pca.fit_transform(logcpm.T.to_numpy())
+        pca_meta = meta.set_index("geo_accession").loc[logcpm.columns]
+        fig, ax = plt.subplots(figsize=(8, 5))
+        for group in ["Control", "Severe_COVID19"]:
+            mask = pca_meta["condition"].to_numpy() == group
+            ax.scatter(
+                pca_scores[mask, 0], pca_scores[mask, 1],
+                color=GROUP_COLORS[group],
+                label=("Control" if group == "Control" else "Severe COVID-19"),
+                s=58, alpha=0.88, edgecolor="white", linewidth=0.55,
+            )
+        ax.set_xlabel(f"PC1 ({pca.explained_variance_ratio_[0] * 100:.1f}% variance)")
+        ax.set_ylabel(f"PC2 ({pca.explained_variance_ratio_[1] * 100:.1f}% variance)")
+        ax.set_title("PCA of sample expression profiles")
+        ax.legend(title="Sample group", frameon=False)
+        ax.grid(alpha=0.18, linestyle="--")
+        fig.tight_layout()
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
+
+        if not use_uploaded and (RESULTS / "top30_heatmap_NCBI.png").exists():
+            st.image(
+                str(RESULTS / "top30_heatmap_NCBI.png"),
+                caption="Top 30 genes in the bundled GSE171110 analysis (heatmap colours represent expression levels, not sample groups).",
+                use_container_width=True,
+            )
+        elif use_uploaded:
+            st.caption("The bundled top-30-gene heatmap is not regenerated for custom uploads.")
 
 with tabs[2]:
     st.subheader("Classification model evaluation")
@@ -336,6 +365,11 @@ with tabs[2]:
             m4.metric("Mean fold ROC-AUC", f"{metrics['roc_auc']:.3f}")
             m5.metric("Pooled out-of-fold ROC-AUC", f"{metrics['pooled_oof_roc_auc']:.3f}")
             st.caption(f"The metric cards show mean scores across the {n_splits} test folds. The confusion matrix and ROC curve below use pooled out-of-fold predictions.")
+            st.markdown(
+                f'<span style="color:{GROUP_COLORS["Control"]};font-weight:700">■ Control</span>'
+                f'&nbsp;&nbsp;&nbsp;<span style="color:{GROUP_COLORS["Severe_COVID19"]};font-weight:700">■ Severe COVID-19</span>',
+                unsafe_allow_html=True,
+            )
             fig, ax = plt.subplots(figsize=(5,4))
             ConfusionMatrixDisplay(confusion_matrix(labels, pred, labels=[0,1], normalize="true"), display_labels=["Control","Severe COVID-19"]).plot(ax=ax, cmap="Blues", values_format=".2f", colorbar=False)
             ax.set_title("Out-of-fold confusion matrix (row-normalised)")
