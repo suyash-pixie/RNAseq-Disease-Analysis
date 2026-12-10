@@ -258,6 +258,7 @@ with tabs[2]:
             m3.metric("Mean fold F1", f"{metrics['f1']:.3f}")
             m4.metric("Mean fold ROC-AUC", f"{metrics['roc_auc']:.3f}")
             m5.metric("Pooled out-of-fold AUC", f"{metrics['pooled_oof_roc_auc']:.3f}")
+            st.caption("The metric cards show mean scores across the five test folds. The confusion matrix and ROC curve below use pooled out-of-fold predictions.")
             fig, ax = plt.subplots(figsize=(5,4))
             ConfusionMatrixDisplay(confusion_matrix(labels, pred, labels=[0,1], normalize="true"), display_labels=["Control","Severe COVID-19"]).plot(ax=ax, cmap="Blues", values_format=".2f", colorbar=False)
             ax.set_title("Out-of-fold confusion matrix (row-normalised)")
@@ -365,7 +366,7 @@ with tabs[3]:
                 "text/csv",
                 key="download_prioritised_genes",
             )
-            st.caption("Model importance is estimated after fitting on all available samples; the ranking is therefore in-sample and should be treated as a candidate-review aid. Gene identifiers are Entrez IDs.")
+            st.caption("The priority score is a relative ranking within the supplied DEG table, not a probability of disease association. Model importance is estimated after fitting on all available samples; the ranking is therefore in-sample and should be treated as a candidate-review aid. Gene identifiers are Entrez IDs.")
         else:
             st.info("Calculate a candidate ranking to combine differential-expression evidence with model-derived feature importance.")
 
