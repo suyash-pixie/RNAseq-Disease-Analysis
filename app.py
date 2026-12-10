@@ -65,12 +65,18 @@ p, li, label, [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"]
 [data-testid="stTabs"] button[aria-selected="true"] { color: #087F78; border-bottom-color: var(--teal); }
 [data-testid="stMetric"] {
   background: linear-gradient(145deg, #172338, #0F172A);
-  color: var(--frost); border: 1px solid rgba(148,163,184,.24);
+  color: #E2E8F0 !important; border: 1px solid rgba(148,163,184,.24);
   border-top: 3px solid var(--teal); padding: 1rem 1.05rem;
   border-radius: 13px; box-shadow: 0 7px 20px rgba(15,23,42,.12);
 }
-[data-testid="stMetricLabel"] { color: #B8C5D6; font-weight: 600; }
-[data-testid="stMetricValue"] { color: var(--frost); font-weight: 740; letter-spacing: -.035em; }
+[data-testid="stMetric"] * { color: #E2E8F0 !important; }
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
+  color: #B8C5D6 !important; font-weight: 600;
+}
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * {
+  color: #E2E8F0 !important; font-weight: 740; letter-spacing: -.035em;
+}
+[data-testid="stMetricDelta"], [data-testid="stMetricDelta"] * { color: #B8C5D6 !important; }
 [data-testid="stSidebar"] {
   background: linear-gradient(180deg, #0F172A, #142238 72%, #182B40);
   border-right: 1px solid rgba(148,163,184,.20);
