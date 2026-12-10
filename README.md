@@ -10,7 +10,7 @@ A deployable Streamlit research application for the GSE171110 RNA-seq study (hea
 - Logistic-regression and random-forest classifiers with stratified cross-validation. Feature selection is fitted inside each CV fold.
 - Downloadable fitted classifier (`.joblib`) and cross-validation metrics.
 - Prediction interface for one or more uploaded raw-count samples using the bundled GSE171110 model artifacts (requires matching Entrez Gene IDs and compatible preprocessing).
-- Gene prioritisation using a transparent score combining adjusted-p-value rank and absolute log2 fold-change rank.
+- Gene prioritisation using a percentile-based score combining adjusted-p-value rank (40%), absolute log2 fold-change rank (30%) and model-derived feature-importance rank (30%).
 - Upload mode for another count matrix and metadata file following the same schema.
 
 ## Run locally
@@ -54,7 +54,7 @@ The app also accepts a new raw-count matrix for prediction with a bundled model,
 
 ### Gene prioritisation
 
-Genes are ranked using percentile ranks of `-log10(adjusted p-value)` (60% weight) and absolute log2 fold change (40% weight). This is a transparent heuristic for candidate review, not a causal model. The supplied gene IDs are Entrez Gene IDs; the app does not invent gene symbols.
+Genes are ranked using a percentile-based score: adjusted-p-value evidence contributes 40%, absolute log2 fold change contributes 30%, and model-derived feature importance contributes 30%. The feature-importance component is fitted on all available samples, so the resulting ranking is an in-sample candidate-review aid rather than an independently validated prediction or causal model. The supplied gene IDs are Entrez Gene IDs; the app does not invent gene symbols.
 
 ## Differential expression provenance
 
