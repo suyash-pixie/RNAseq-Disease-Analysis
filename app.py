@@ -57,7 +57,8 @@ with st.sidebar:
     if use_uploaded:
         count_file = st.file_uploader("Gene counts TSV (genes × samples)", type=["tsv", "txt"])
         meta_file = st.file_uploader("Metadata TSV", type=["tsv", "txt"])
-        deg_file = st.file_uploader("Optional DEG CSV", type=["csv"])
+        deg_file = st.file_uploader("Optional DEG results CSV", type=["csv"])
+        st.caption("Metadata must contain geo_accession and condition. Use Control and Severe_COVID19 as the group labels.")
     st.divider()
     if use_uploaded:
         st.caption("Custom counts and metadata replace the built-in inputs. The app does not rerun edgeR/limma or recalculate the bundled GO/KEGG results.")
@@ -266,7 +267,7 @@ with tabs[2]:
 
 with tabs[3]:
     st.subheader("Gene prioritisation")
-    st.write("Ranks genes using statistical evidence and effect size from the differential-expression table. This is a prioritisation aid, not proof of causality or a biomarker claim.")
+    st.write("The candidate score combines adjusted-p-value rank (40%), absolute log2 fold-change rank (30%) and model-importance rank (30%). It helps organise genes for review; it does not establish a biomarker.")
     if deg.empty or not {"gene_id","logFC","adj.P.Val"}.issubset(deg.columns):
         st.info("Upload a compatible DEG CSV to enable gene prioritisation.")
     else:
@@ -286,7 +287,7 @@ with tabs[3]:
             key="rank_k",
         )
 
-        if st.button("Calculate ML-assisted gene ranking", key="calculate_gene_ranking"):
+        if st.button("Calculate candidate ranking", key="calculate_gene_ranking"):
             if rank_model_name == "Random forest":
                 rank_est = Pipeline([
                     ("select", SelectKBest(f_classif, k=min(rank_k, logcpm.shape[0]))),
@@ -343,15 +344,15 @@ with tabs[3]:
                 show_cols.insert(3, "P.Value")
             st.dataframe(ranked[show_cols], use_container_width=True)
             st.download_button(
-                "Download ML-assisted prioritised genes",
+                "Download prioritised gene list",
                 ranked.to_csv(index=False),
                 "prioritised_disease_associated_genes.csv",
                 "text/csv",
                 key="download_prioritised_genes",
             )
-            st.info("The model importance is calculated using all 54 samples and is exploratory/in-sample. It is not independent feature validation or proof of causality. Gene IDs are Entrez IDs; no unverified symbols are inferred.")
+            st.caption("Feature importance is estimated using all available samples, so the ranking is in-sample. Gene IDs are Entrez IDs.")
         else:
-            st.info("Click **Calculate ML-assisted gene ranking** to combine differential-expression evidence with model-derived feature importance.")
+            st.info("Calculate a candidate ranking to combine differential-expression evidence with model-derived feature importance.")
 
 with tabs[4]:
     st.subheader("Data checks and methods")
@@ -368,7 +369,7 @@ with tabs[4]:
     st.markdown("**Methods**")
     st.markdown("- Differential expression: precomputed edgeR/limma-voom table bundled with the project; the app does not rerun R differential expression.\n- Machine-learning input: log2(CPM + 1) calculated from the integer count matrix.\n- Classifier evaluation: stratified cross-validation with feature selection performed within each fold.\n- Gene prioritisation: percentile-based score combining adjusted p-value rank (40%), absolute log2 fold-change rank (30%) and model-importance rank (30%).\n- Gene identifiers: Entrez Gene IDs; no unverified symbol mapping is performed.")
     st.markdown("**Important limitations**")
-    st.markdown("- Only 54 samples are available (10 controls, 44 severe COVID-19); class imbalance and small sample size make model metrics uncertain.\n- No independent external validation cohort is bundled.\n- A classifier can learn cohort/batch effects rather than disease biology.\n- Gene prioritisation does not establish causality.\n- Functional enrichment was performed separately using the NCBI-based differential-expression results.")
+    st.markdown("- Only 54 samples are available (10 controls, 44 severe COVID-19); class imbalance and small sample size make model metrics uncertain.\n- No independent external validation cohort is bundled.\n- A classifier can learn cohort/batch effects rather than disease biology.\n- Gene prioritisation does not establish causality.\n- GO/KEGG results are precomputed for the bundled GSE171110 analysis and are not recalculated for custom uploads.")
     st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE171110)")
 
 with tabs[5]:
@@ -405,7 +406,7 @@ with tabs[5]:
     }
 
     if not enrichment_archive.exists():
-        st.error("Verified enrichment archive is missing from the repository.")
+        st.error("Enrichment results archive is missing from the repository.")
     else:
         ontology = st.selectbox("Enrichment database", list(enrichment_map.keys()))
         gene_group = st.selectbox(
@@ -420,7 +421,7 @@ with tabs[5]:
                 mapping = pd.read_csv(archive.open("gene_mapping_and_input_counts.csv"))
                 provenance = archive.read("analysis_provenance.txt").decode("utf-8")
         except Exception as exc:
-            st.error(f"Could not load verified enrichment results: {exc}")
+            st.error(f"Could not load enrichment results: {exc}")
             enrichment = pd.DataFrame()
             mapping = pd.DataFrame()
             provenance = ""
