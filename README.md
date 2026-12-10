@@ -10,7 +10,7 @@ A deployable Streamlit research application for the GSE171110 RNA-seq study (hea
 - Logistic-regression and random-forest classifiers with stratified cross-validation. Feature selection is fitted inside each CV fold.
 - Downloadable fitted classifier (`.joblib`) and cross-validation metrics.
 - Prediction interface for one or more uploaded raw-count samples using the bundled GSE171110 model artifacts (requires matching Entrez Gene IDs and compatible preprocessing).
-- Gene prioritisation using a transparent score combining adjusted-p-value rank and absolute log2 fold-change rank.
+- Gene prioritisation using a percentile-based score combining adjusted-p-value rank (40%), absolute log2 fold-change rank (30%) and model-derived feature-importance rank (30%).
 - Upload mode for another count matrix and metadata file following the same schema.
 
 ## Run locally
@@ -48,13 +48,13 @@ Then open http://localhost:8501.
 
 ### Classification
 
-The app converts counts to log2(CPM + 1), then evaluates either class-balanced logistic regression or random forest with stratified cross-validation. `SelectKBest` feature selection is part of the sklearn pipeline, so it is refitted within each training fold. The app reports accuracy, balanced accuracy, F1, ROC-AUC, an out-of-fold confusion matrix and ROC curve. It then fits a final model on all supplied samples and offers it for download.
+The app converts counts to log2(CPM + 1), then evaluates either class-balanced logistic regression or random forest with stratified cross-validation. `SelectKBest` feature selection is part of the sklearn pipeline, so it is refitted within each training fold. The app reports mean fold-wise accuracy, balanced accuracy, F1 and ROC-AUC, alongside an out-of-fold confusion matrix and a ROC curve calculated from pooled out-of-fold probabilities. The pooled ROC-curve AUC can differ from the mean of fold-wise ROC-AUC values. It then fits a final model on all supplied samples and offers it for download.
 
 The app also accepts a new raw-count matrix for prediction with a bundled model, provided the expected gene IDs and compatible count processing are present. The final model is a research demonstration, not a clinically validated diagnostic. The cohort is small and imbalanced (10 controls and 44 severe cases); cross-validation estimates are uncertain and external validation is required. The selected features from the final all-sample fit are descriptive and are not an unbiased feature-discovery result.
 
 ### Gene prioritisation
 
-Genes are ranked using percentile ranks of `-log10(adjusted p-value)` (60% weight) and absolute log2 fold change (40% weight). This is a transparent heuristic for candidate review, not a causal model. The supplied gene IDs are Entrez Gene IDs; the app does not invent gene symbols.
+Genes are ranked using a percentile-based score: adjusted-p-value evidence contributes 40%, absolute log2 fold change contributes 30%, and model-derived feature importance contributes 30%. The feature-importance component is fitted on all available samples, so the resulting ranking is an in-sample candidate-review aid rather than an independently validated prediction or causal model. The supplied gene IDs are Entrez Gene IDs; the app does not invent gene symbols.
 
 ## Differential expression provenance
 
