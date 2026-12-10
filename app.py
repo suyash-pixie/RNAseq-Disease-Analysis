@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
 
 # Warm neutral styling shared by the app's Matplotlib figures.
 import seaborn as sns
@@ -365,11 +364,6 @@ with tabs[2]:
             m4.metric("Mean fold ROC-AUC", f"{metrics['roc_auc']:.3f}")
             m5.metric("Pooled out-of-fold ROC-AUC", f"{metrics['pooled_oof_roc_auc']:.3f}")
             st.caption(f"The metric cards show mean scores across the {n_splits} test folds. The confusion matrix and ROC curve below use pooled out-of-fold predictions.")
-            st.markdown(
-                f'<span style="color:{GROUP_COLORS["Control"]};font-weight:700">■ Control</span>'
-                f'&nbsp;&nbsp;&nbsp;<span style="color:{GROUP_COLORS["Severe_COVID19"]};font-weight:700">■ Severe COVID-19</span>',
-                unsafe_allow_html=True,
-            )
             fig, ax = plt.subplots(figsize=(5,4))
             ConfusionMatrixDisplay(confusion_matrix(labels, pred, labels=[0,1], normalize="true"), display_labels=["Control","Severe COVID-19"]).plot(ax=ax, cmap="Blues", values_format=".2f", colorbar=False)
             ax.set_title("Out-of-fold confusion matrix (row-normalised)")
