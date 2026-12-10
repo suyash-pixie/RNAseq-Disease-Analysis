@@ -7,14 +7,14 @@ import matplotlib.pyplot as plt
 
 # Warm neutral styling shared by the app's Matplotlib figures.
 plt.rcParams.update({
-    "figure.facecolor": "#F5F1E8",
-    "axes.facecolor": "#F5F1E8",
-    "axes.edgecolor": "#BEB3A2",
-    "axes.labelcolor": "#4A4943",
-    "text.color": "#302F2B",
-    "xtick.color": "#625F57",
-    "ytick.color": "#625F57",
-    "grid.color": "#D6CCBB",
+    "figure.facecolor": "#0A2032",
+    "axes.facecolor": "#0D293D",
+    "axes.edgecolor": "#426273",
+    "axes.labelcolor": "#D8E5E8",
+    "text.color": "#F4EAD5",
+    "xtick.color": "#B8CBD1",
+    "ytick.color": "#B8CBD1",
+    "grid.color": "#315064",
     "font.family": "DejaVu Sans",
 })
 import seaborn as sns
@@ -41,71 +41,71 @@ st.set_page_config(page_title="Severe COVID-19 | RNA-Seq Explorer", page_icon="ð
 st.markdown("""
 <style>
 :root {
-  --sand: #E9E1D3;
-  --paper: #F5F1E8;
-  --paper-deep: #E5DCCB;
-  --charcoal: #302F2B;
-  --graphite: #4A4943;
-  --muted: #77746B;
-  --taupe: #A99B86;
-  --line: #D6CCBB;
-  --accent: #8A7760;
+  --midnight: #071B2B;
+  --navy: #0B263B;
+  --blue: #174A6B;
+  --turquoise: #20B8B0;
+  --turquoise-bright: #42D6CA;
+  --gold: #DDBB73;
+  --gold-light: #F0D69A;
+  --cream: #F4EAD5;
+  --muted: #A8BAC4;
+  --line: rgba(157,188,199,.22);
 }
 .stApp {
   background:
-    radial-gradient(ellipse at 10% 0%, rgba(169,155,134,.16), transparent 36%),
-    linear-gradient(145deg, #F5F1E8 0%, #EEE8DC 58%, #E9E1D3 100%);
-  color: var(--charcoal);
+    radial-gradient(ellipse at 52% -10%, rgba(25,91,119,.42), transparent 48%),
+    radial-gradient(ellipse at 92% 8%, rgba(32,184,176,.10), transparent 28%),
+    linear-gradient(145deg, #061522 0%, #0A2032 55%, #0C293D 100%);
+  color: var(--cream);
 }
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] { color: var(--charcoal); }
+[data-testid="stAppViewContainer"], [data-testid="stHeader"] { background: transparent; color: var(--cream); }
 .block-container { padding-top: 2.1rem; padding-bottom: 3rem; max-width: 1500px; }
-h1 { color: #292823; letter-spacing: -0.045em; font-weight: 760; line-height: 1.08; padding-bottom: .25rem; }
-h2, h3 { color: #393832; letter-spacing: -0.025em; font-weight: 680; }
-p, li, label, [data-testid="stMarkdownContainer"] { color: var(--charcoal); }
+h1 { color: var(--gold-light); letter-spacing: -0.045em; font-weight: 760; line-height: 1.08; padding-bottom: .25rem; }
+h2, h3 { color: #75D9D0; letter-spacing: -0.025em; font-weight: 680; }
+p, li, label, [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"] { color: var(--cream); }
 [data-testid="stCaptionContainer"], .stCaption { color: var(--muted); }
 [data-testid="stTabs"] { margin-top: .6rem; border-bottom: 1px solid var(--line); }
 [data-testid="stTabs"] button[role="tab"] {
-  color: var(--graphite); font-weight: 650; padding: .75rem 1rem;
+  color: #B9CDD5; font-weight: 650; padding: .75rem 1rem;
   border-radius: 9px 9px 0 0; transition: background .18s ease, color .18s ease;
 }
-[data-testid="stTabs"] button[role="tab"]:hover { background: rgba(138,119,96,.10); }
-[data-testid="stTabs"] button[aria-selected="true"] {
-  color: #6F5B43; border-bottom-color: #8A7760;
-}
+[data-testid="stTabs"] button[role="tab"]:hover { background: rgba(32,184,176,.10); color: #75D9D0; }
+[data-testid="stTabs"] button[aria-selected="true"] { color: var(--turquoise-bright); border-bottom-color: var(--gold); }
 [data-testid="stMetric"] {
-  background: linear-gradient(145deg, rgba(255,255,255,.72), rgba(229,220,203,.62));
-  border: 1px solid var(--line); padding: 1rem 1.05rem;
-  border-radius: 13px; box-shadow: 0 5px 18px rgba(55,48,37,.06);
+  background: linear-gradient(145deg, rgba(21,62,83,.88), rgba(10,38,57,.92));
+  border: 1px solid rgba(85,160,174,.28); border-top: 3px solid var(--gold);
+  padding: 1rem 1.05rem; border-radius: 13px;
+  box-shadow: 0 7px 22px rgba(0,0,0,.16);
 }
-[data-testid="stMetricLabel"] { color: var(--muted); font-weight: 600; }
-[data-testid="stMetricValue"] { color: var(--charcoal); font-weight: 740; letter-spacing: -.035em; }
+[data-testid="stMetricLabel"] { color: #B4C7CE; font-weight: 600; }
+[data-testid="stMetricValue"] { color: var(--gold-light); font-weight: 740; letter-spacing: -.035em; }
 [data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #E8E0D2, #EDE6DA 65%, #F0EADF);
+  background: linear-gradient(180deg, #091E2E, #0B2639 68%, #0C2B3D);
   border-right: 1px solid var(--line);
 }
-[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: #665640; }
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: var(--gold); }
 .stButton > button, .stDownloadButton > button {
-  color: var(--charcoal); background: #F7F3EB;
-  border-radius: 10px; font-weight: 650; border: 1px solid #CFC3B0;
+  color: var(--cream); background: rgba(18,57,77,.92);
+  border-radius: 10px; font-weight: 650; border: 1px solid rgba(70,174,174,.42);
   transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 .stButton > button:hover, .stDownloadButton > button:hover {
-  color: #292823; transform: translateY(-1px); border-color: #8A7760;
-  box-shadow: 0 5px 16px rgba(91,75,55,.12);
+  color: #FFFFFF; transform: translateY(-1px); border-color: var(--turquoise-bright);
+  box-shadow: 0 5px 18px rgba(32,184,176,.16);
 }
 .stButton > button[kind="primary"] {
-  background: linear-gradient(100deg, #625747, #3E3D38);
-  border: 0; color: #FAF7F0;
+  background: linear-gradient(105deg, #087F83, #145A79);
+  border: 1px solid rgba(221,187,115,.58); color: #FFFFFF;
 }
-[data-testid="stDataFrame"], [data-testid="stTable"] {
-  border: 1px solid var(--line); border-radius: 11px; overflow: hidden;
-}
-[data-testid="stExpander"] { border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.28); }
+[data-testid="stDataFrame"], [data-testid="stTable"] { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
+[data-testid="stExpander"] { border: 1px solid var(--line); border-radius: 11px; background: rgba(16,49,68,.55); }
 [data-testid="stAlert"] { border-radius: 11px; }
 [data-testid="stPlotlyChart"], [data-testid="stImage"] { border-radius: 12px; overflow: hidden; }
 [data-baseweb="select"] > div, [data-baseweb="input"] > div, [data-baseweb="textarea"] > div {
-  background: #F8F5EE; border-color: #CFC3B0; color: var(--charcoal);
+  background: #102F43; border-color: rgba(116,166,180,.42); color: var(--cream);
 }
+[data-baseweb="popover"], [data-baseweb="menu"] { background: #102F43; }
 hr { border-color: var(--line); }
 @media (max-width: 700px) {
   .block-container { padding-top: 1.2rem; }
@@ -247,8 +247,8 @@ with tabs[1]:
         z.metric("Down", f"{(filt.direction=='Down').sum():,}")
         if "P.Value" in deg.columns:
             fig, ax = plt.subplots(figsize=(9,5))
-            colors = np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC >= min_fc), "#A66F55",
-                     np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC <= -min_fc), "#6F8290", "#C9C2B6"))
+            colors = np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC >= min_fc), "#DDBB73",
+                     np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC <= -min_fc), "#20B8B0", "#536B78"))
             ax.scatter(deg.logFC, -np.log10(np.maximum(deg["P.Value"], 1e-300)), c=colors, s=8, alpha=.65)
             ax.set_xlabel("log2 fold change (Severe COVID-19 vs Control)")
             ax.set_ylabel("âˆ’log10 nominal p-value")
@@ -566,8 +566,8 @@ with tabs[5]:
                     bars = ax.barh(
                         wrapped_labels[::-1],
                         top_terms["minus_log10_fdr"][::-1],
-                        color="#A99B86",
-                        edgecolor="#756754",
+                        color="#DDBB73",
+                        edgecolor="#20B8B0",
                         linewidth=0.7,
                         height=0.68,
                     )
