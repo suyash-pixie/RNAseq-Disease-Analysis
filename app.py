@@ -139,7 +139,7 @@ with tabs[0]:
     c2.metric("Genes in matrix", f"{counts.shape[0]:,}")
     c3.metric("Healthy controls", n_control)
     c4.metric("Severe COVID-19", n_case)
-    st.markdown("This project compares healthy controls with severe COVID-19 samples using the GSE171110 count matrix. The differential-expression results are precomputed; the classification module runs its cross-validation workflow when requested.")
+    st.markdown("This application brings together the supplied differential-expression results, sample-level classification and pathway over-representation analysis for GSE171110. It is designed to let a reader move from the study groups to the genes and pathways that warrant closer inspection.")
     if not deg.empty and {"adj.P.Val", "logFC", "significance"}.issubset(deg.columns):
         sig = deg[(deg["adj.P.Val"] < 0.05) & (deg["logFC"].abs() >= 1)]
         a,b,c = st.columns(3)
@@ -184,7 +184,7 @@ with tabs[1]:
 with tabs[2]:
     st.subheader("Classification model evaluation")
     st.write("Models estimate whether a sample resembles the Control or Severe_COVID19 group based on expression features. Supervised feature selection and scaling are fitted within each training fold to reduce information leakage.")
-    st.caption("Exploratory cohort classifier only. Cross-validation estimates may be unstable with 10 controls and 44 cases.")
+    st.caption("Five-fold stratified cross-validation is used. With only 10 controls, each test fold contains about two controls, so estimates can change noticeably with individual samples.")
     if not use_uploaded:
         st.markdown("**Pre-trained GSE171110 model artifacts**")
         mc1, mc2 = st.columns(2)
@@ -251,11 +251,13 @@ with tabs[2]:
                 prob = cross_val_predict(estimator, logcpm.T.to_numpy(), labels, cv=cv, method="predict_proba")[:,1]
                 final_model = clone(estimator).fit(logcpm.T.to_numpy(), labels)
             metrics = {m: float(np.mean(cvres["test_"+m])) for m in scoring}
-            m1,m2,m3,m4 = st.columns(4)
-            m1.metric("CV accuracy", f"{metrics['accuracy']:.3f}")
-            m2.metric("CV balanced accuracy", f"{metrics['balanced_accuracy']:.3f}")
-            m3.metric("CV F1", f"{metrics['f1']:.3f}")
+            metrics["pooled_oof_roc_auc"] = float(roc_auc_score(labels, prob))
+            m1,m2,m3,m4,m5 = st.columns(5)
+            m1.metric("Mean fold accuracy", f"{metrics['accuracy']:.3f}")
+            m2.metric("Mean fold balanced accuracy", f"{metrics['balanced_accuracy']:.3f}")
+            m3.metric("Mean fold F1", f"{metrics['f1']:.3f}")
             m4.metric("Mean fold ROC-AUC", f"{metrics['roc_auc']:.3f}")
+            m5.metric("Pooled out-of-fold AUC", f"{metrics['pooled_oof_roc_auc']:.3f}")
             fig, ax = plt.subplots(figsize=(5,4))
             ConfusionMatrixDisplay(confusion_matrix(labels, pred, labels=[0,1], normalize="true"), display_labels=["Control","Severe COVID-19"]).plot(ax=ax, cmap="Blues", values_format=".2f", colorbar=False)
             ax.set_title("Out-of-fold confusion matrix (row-normalised)")
@@ -263,9 +265,9 @@ with tabs[2]:
             fig, ax = plt.subplots(figsize=(5,4))
             RocCurveDisplay.from_predictions(labels, prob, ax=ax)
             ax.plot([0,1],[0,1],"--",color="grey")
-            ax.set_title("Out-of-fold ROC curve")
+            ax.set_title("Pooled out-of-fold ROC curve")
             st.pyplot(fig); plt.close(fig)
-            st.caption("The ROC curve uses pooled out-of-fold predictions. The metric above is the mean of fold-wise ROC-AUC values, so the two AUC values can differ.")
+            st.caption("The plotted curve and pooled AUC use the same out-of-fold predictions. Mean fold ROC-AUC is a separate summary that averages the five fold-level AUC values; it can differ from the pooled value.")
             # Selected genes from final full-data fit; explicitly descriptive, not unbiased feature validation.
             selected_idx = final_model.named_steps["select"].get_support(indices=True)
             selected_genes = logcpm.index[selected_idx].astype(str).tolist()
@@ -363,7 +365,7 @@ with tabs[3]:
                 "text/csv",
                 key="download_prioritised_genes",
             )
-            st.caption("Feature importance is estimated using all available samples, so the ranking is in-sample. Gene IDs are Entrez IDs.")
+            st.caption("Model importance is estimated after fitting on all available samples; the ranking is therefore in-sample and should be treated as a candidate-review aid. Gene identifiers are Entrez IDs.")
         else:
             st.info("Calculate a candidate ranking to combine differential-expression evidence with model-derived feature importance.")
 
@@ -388,7 +390,7 @@ with tabs[4]:
     st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE171110)")
 
 with tabs[5]:
-    st.subheader("GO and KEGG enrichment results")
+    st.subheader("GO and KEGG enrichment")
     st.write(
         "GO Biological Process, Molecular Function, Cellular Component and KEGG results "
         "from the bundled NCBI-based GSE171110 differential-expression analysis."
