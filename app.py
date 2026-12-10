@@ -27,11 +27,73 @@ RESULTS = DATA / "results_NCBI"
 st.set_page_config(page_title="Severe COVID-19 | RNA-Seq Explorer", page_icon="🧬", layout="wide")
 st.markdown("""
 <style>
-h1 { letter-spacing: -0.035em; font-weight: 680; }
-[data-testid="stTabs"] button[role="tab"] { font-weight: 600; padding-top: .65rem; padding-bottom: .65rem; }
-[data-testid="stTabs"] button[aria-selected="true"] { color: #78B7AD; border-bottom-color: #78B7AD; }
-[data-testid="stMetric"] { background: rgba(120,183,173,.055); border: 1px solid rgba(120,183,173,.22); padding: .7rem .85rem; border-radius: 8px; }
-[data-testid="stMetricLabel"] { color: #AEB8C2; }
+:root {
+  --bio-teal: #55C6B2;
+  --bio-blue: #78A9D4;
+  --bio-ink: #17232D;
+  --bio-muted: #8796A5;
+}
+.stApp {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(54, 142, 132, .13), transparent 34%),
+    radial-gradient(ellipse at 92% 4%, rgba(78, 126, 174, .10), transparent 30%);
+}
+.block-container { padding-top: 2.1rem; padding-bottom: 3rem; max-width: 1500px; }
+h1 {
+  letter-spacing: -0.045em; font-weight: 760; line-height: 1.08;
+  padding-bottom: .25rem;
+}
+h2, h3 { letter-spacing: -0.025em; font-weight: 680; }
+[data-testid="stCaptionContainer"] { color: var(--bio-muted); }
+[data-testid="stTabs"] { margin-top: .6rem; }
+[data-testid="stTabs"] button[role="tab"] {
+  font-weight: 650; padding: .75rem 1rem; border-radius: 9px 9px 0 0;
+  transition: background .18s ease, color .18s ease;
+}
+[data-testid="stTabs"] button[role="tab"]:hover { background: rgba(85,198,178,.09); }
+[data-testid="stTabs"] button[aria-selected="true"] {
+  color: var(--bio-teal); border-bottom-color: var(--bio-teal);
+}
+[data-testid="stMetric"] {
+  background: linear-gradient(145deg, rgba(85,198,178,.11), rgba(85,198,178,.025));
+  border: 1px solid rgba(85,198,178,.24); padding: 1rem 1.05rem;
+  border-radius: 13px; box-shadow: 0 5px 18px rgba(0,0,0,.08);
+}
+[data-testid="stMetricLabel"] { color: var(--bio-muted); font-weight: 600; }
+[data-testid="stMetricValue"] { font-weight: 740; letter-spacing: -.035em; }
+[data-testid="stSidebar"] {
+  border-right: 1px solid rgba(120,169,212,.17);
+  background: linear-gradient(180deg, rgba(40,67,77,.17), transparent 55%);
+}
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: var(--bio-teal); }
+.stButton > button, .stDownloadButton > button {
+  border-radius: 10px; font-weight: 650; border: 1px solid rgba(85,198,178,.38);
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+  transform: translateY(-1px); border-color: var(--bio-teal);
+  box-shadow: 0 5px 16px rgba(85,198,178,.13);
+}
+.stButton > button[kind="primary"] {
+  background: linear-gradient(100deg, #237F79, #286D91);
+  border: 0; color: white;
+}
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+  border: 1px solid rgba(120,169,212,.20); border-radius: 11px; overflow: hidden;
+}
+[data-testid="stExpander"] {
+  border: 1px solid rgba(120,169,212,.20); border-radius: 11px;
+}
+[data-testid="stAlert"] { border-radius: 11px; }
+[data-testid="stPlotlyChart"], [data-testid="stImage"] {
+  border-radius: 12px; overflow: hidden;
+}
+hr { border-color: rgba(120,169,212,.18); }
+@media (max-width: 700px) {
+  .block-container { padding-top: 1.2rem; }
+  h1 { font-size: 2rem; }
+  [data-testid="stTabs"] button[role="tab"] { padding: .55rem .55rem; }
+}
 </style>
 """, unsafe_allow_html=True)
 st.title("Severe COVID-19 | RNA-Seq Explorer")
