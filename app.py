@@ -183,7 +183,7 @@ with tabs[1]:
 
 with tabs[2]:
     st.subheader("Classification model evaluation")
-    st.write("Models estimate whether a sample resembles the Control or Severe_COVID19 group based on expression features. All feature selection and scaling occur within cross-validation folds to reduce information leakage.")
+    st.write("Models estimate whether a sample resembles the Control or Severe_COVID19 group based on expression features. Supervised feature selection and scaling are fitted within each training fold to reduce information leakage.")
     st.caption("Exploratory cohort classifier only. Cross-validation estimates may be unstable with 10 controls and 44 cases.")
     if not use_uploaded:
         st.markdown("**Pre-trained GSE171110 model artifacts**")
