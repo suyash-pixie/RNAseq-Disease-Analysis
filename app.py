@@ -4,6 +4,19 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
+
+# Warm neutral styling shared by the app's Matplotlib figures.
+plt.rcParams.update({
+    "figure.facecolor": "#F5F1E8",
+    "axes.facecolor": "#F5F1E8",
+    "axes.edgecolor": "#BEB3A2",
+    "axes.labelcolor": "#4A4943",
+    "text.color": "#302F2B",
+    "xtick.color": "#625F57",
+    "ytick.color": "#625F57",
+    "grid.color": "#D6CCBB",
+    "font.family": "DejaVu Sans",
+})
 import seaborn as sns
 
 from sklearn.base import clone
@@ -28,67 +41,72 @@ st.set_page_config(page_title="Severe COVID-19 | RNA-Seq Explorer", page_icon="ð
 st.markdown("""
 <style>
 :root {
-  --bio-teal: #55C6B2;
-  --bio-blue: #78A9D4;
-  --bio-ink: #17232D;
-  --bio-muted: #8796A5;
+  --sand: #E9E1D3;
+  --paper: #F5F1E8;
+  --paper-deep: #E5DCCB;
+  --charcoal: #302F2B;
+  --graphite: #4A4943;
+  --muted: #77746B;
+  --taupe: #A99B86;
+  --line: #D6CCBB;
+  --accent: #8A7760;
 }
 .stApp {
   background:
-    radial-gradient(ellipse at 12% 0%, rgba(54, 142, 132, .13), transparent 34%),
-    radial-gradient(ellipse at 92% 4%, rgba(78, 126, 174, .10), transparent 30%);
+    radial-gradient(ellipse at 10% 0%, rgba(169,155,134,.16), transparent 36%),
+    linear-gradient(145deg, #F5F1E8 0%, #EEE8DC 58%, #E9E1D3 100%);
+  color: var(--charcoal);
 }
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] { color: var(--charcoal); }
 .block-container { padding-top: 2.1rem; padding-bottom: 3rem; max-width: 1500px; }
-h1 {
-  letter-spacing: -0.045em; font-weight: 760; line-height: 1.08;
-  padding-bottom: .25rem;
-}
-h2, h3 { letter-spacing: -0.025em; font-weight: 680; }
-[data-testid="stCaptionContainer"] { color: var(--bio-muted); }
-[data-testid="stTabs"] { margin-top: .6rem; }
+h1 { color: #292823; letter-spacing: -0.045em; font-weight: 760; line-height: 1.08; padding-bottom: .25rem; }
+h2, h3 { color: #393832; letter-spacing: -0.025em; font-weight: 680; }
+p, li, label, [data-testid="stMarkdownContainer"] { color: var(--charcoal); }
+[data-testid="stCaptionContainer"], .stCaption { color: var(--muted); }
+[data-testid="stTabs"] { margin-top: .6rem; border-bottom: 1px solid var(--line); }
 [data-testid="stTabs"] button[role="tab"] {
-  font-weight: 650; padding: .75rem 1rem; border-radius: 9px 9px 0 0;
-  transition: background .18s ease, color .18s ease;
+  color: var(--graphite); font-weight: 650; padding: .75rem 1rem;
+  border-radius: 9px 9px 0 0; transition: background .18s ease, color .18s ease;
 }
-[data-testid="stTabs"] button[role="tab"]:hover { background: rgba(85,198,178,.09); }
+[data-testid="stTabs"] button[role="tab"]:hover { background: rgba(138,119,96,.10); }
 [data-testid="stTabs"] button[aria-selected="true"] {
-  color: var(--bio-teal); border-bottom-color: var(--bio-teal);
+  color: #6F5B43; border-bottom-color: #8A7760;
 }
 [data-testid="stMetric"] {
-  background: linear-gradient(145deg, rgba(85,198,178,.11), rgba(85,198,178,.025));
-  border: 1px solid rgba(85,198,178,.24); padding: 1rem 1.05rem;
-  border-radius: 13px; box-shadow: 0 5px 18px rgba(0,0,0,.08);
+  background: linear-gradient(145deg, rgba(255,255,255,.72), rgba(229,220,203,.62));
+  border: 1px solid var(--line); padding: 1rem 1.05rem;
+  border-radius: 13px; box-shadow: 0 5px 18px rgba(55,48,37,.06);
 }
-[data-testid="stMetricLabel"] { color: var(--bio-muted); font-weight: 600; }
-[data-testid="stMetricValue"] { font-weight: 740; letter-spacing: -.035em; }
+[data-testid="stMetricLabel"] { color: var(--muted); font-weight: 600; }
+[data-testid="stMetricValue"] { color: var(--charcoal); font-weight: 740; letter-spacing: -.035em; }
 [data-testid="stSidebar"] {
-  border-right: 1px solid rgba(120,169,212,.17);
-  background: linear-gradient(180deg, rgba(40,67,77,.17), transparent 55%);
+  background: linear-gradient(180deg, #E8E0D2, #EDE6DA 65%, #F0EADF);
+  border-right: 1px solid var(--line);
 }
-[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: var(--bio-teal); }
+[data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: #665640; }
 .stButton > button, .stDownloadButton > button {
-  border-radius: 10px; font-weight: 650; border: 1px solid rgba(85,198,178,.38);
+  color: var(--charcoal); background: #F7F3EB;
+  border-radius: 10px; font-weight: 650; border: 1px solid #CFC3B0;
   transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 .stButton > button:hover, .stDownloadButton > button:hover {
-  transform: translateY(-1px); border-color: var(--bio-teal);
-  box-shadow: 0 5px 16px rgba(85,198,178,.13);
+  color: #292823; transform: translateY(-1px); border-color: #8A7760;
+  box-shadow: 0 5px 16px rgba(91,75,55,.12);
 }
 .stButton > button[kind="primary"] {
-  background: linear-gradient(100deg, #237F79, #286D91);
-  border: 0; color: white;
+  background: linear-gradient(100deg, #625747, #3E3D38);
+  border: 0; color: #FAF7F0;
 }
 [data-testid="stDataFrame"], [data-testid="stTable"] {
-  border: 1px solid rgba(120,169,212,.20); border-radius: 11px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 11px; overflow: hidden;
 }
-[data-testid="stExpander"] {
-  border: 1px solid rgba(120,169,212,.20); border-radius: 11px;
-}
+[data-testid="stExpander"] { border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.28); }
 [data-testid="stAlert"] { border-radius: 11px; }
-[data-testid="stPlotlyChart"], [data-testid="stImage"] {
-  border-radius: 12px; overflow: hidden;
+[data-testid="stPlotlyChart"], [data-testid="stImage"] { border-radius: 12px; overflow: hidden; }
+[data-baseweb="select"] > div, [data-baseweb="input"] > div, [data-baseweb="textarea"] > div {
+  background: #F8F5EE; border-color: #CFC3B0; color: var(--charcoal);
 }
-hr { border-color: rgba(120,169,212,.18); }
+hr { border-color: var(--line); }
 @media (max-width: 700px) {
   .block-container { padding-top: 1.2rem; }
   h1 { font-size: 2rem; }
@@ -229,8 +247,8 @@ with tabs[1]:
         z.metric("Down", f"{(filt.direction=='Down').sum():,}")
         if "P.Value" in deg.columns:
             fig, ax = plt.subplots(figsize=(9,5))
-            colors = np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC >= min_fc), "#c0392b",
-                     np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC <= -min_fc), "#2874a6", "#bfc5ca"))
+            colors = np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC >= min_fc), "#A66F55",
+                     np.where((deg["adj.P.Val"] <= max_fdr) & (deg.logFC <= -min_fc), "#6F8290", "#C9C2B6"))
             ax.scatter(deg.logFC, -np.log10(np.maximum(deg["P.Value"], 1e-300)), c=colors, s=8, alpha=.65)
             ax.set_xlabel("log2 fold change (Severe COVID-19 vs Control)")
             ax.set_ylabel("âˆ’log10 nominal p-value")
@@ -548,8 +566,8 @@ with tabs[5]:
                     bars = ax.barh(
                         wrapped_labels[::-1],
                         top_terms["minus_log10_fdr"][::-1],
-                        color="#55C6B2",
-                        edgecolor="#2E8F83",
+                        color="#A99B86",
+                        edgecolor="#756754",
                         linewidth=0.7,
                         height=0.68,
                     )
