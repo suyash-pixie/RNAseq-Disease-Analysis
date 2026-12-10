@@ -38,66 +38,68 @@ st.markdown("""
   --ice-blue: #38BDF8;
   --teal: #2DD4BF;
   --frost: #E2E8F0;
-  --panel: #172338;
-  --panel-raised: #1D2B42;
-  --muted: #A7B4C7;
-  --line: rgba(148, 163, 184, .22);
+  --warm-bg: #F3F1EB;
+  --warm-panel: #FAF9F5;
+  --warm-line: #DDDCD5;
+  --muted: #667085;
 }
 .stApp {
   background:
-    radial-gradient(ellipse at 12% 0%, rgba(56,189,248,.13), transparent 35%),
-    radial-gradient(ellipse at 90% 5%, rgba(45,212,191,.10), transparent 30%),
-    linear-gradient(145deg, #0B1324 0%, #0F172A 58%, #111F35 100%);
-  color: var(--frost);
+    radial-gradient(ellipse at 8% 0%, rgba(56,189,248,.09), transparent 34%),
+    radial-gradient(ellipse at 94% 4%, rgba(45,212,191,.08), transparent 28%),
+    linear-gradient(145deg, #F8F6F0 0%, #F3F1EB 58%, #ECEDE8 100%);
+  color: var(--obsidian);
 }
-.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] { color: var(--frost); }
+[data-testid="stAppViewContainer"], [data-testid="stHeader"] { background: transparent; color: var(--obsidian); }
 .block-container { padding-top: 2.1rem; padding-bottom: 3rem; max-width: 1500px; }
-h1 { color: var(--ice-blue); letter-spacing: -0.045em; font-weight: 760; line-height: 1.08; padding-bottom: .25rem; }
-h2, h3 { color: var(--teal); letter-spacing: -0.025em; font-weight: 680; }
-p, li, label, [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"] { color: var(--frost); }
+h1 { color: var(--obsidian); letter-spacing: -0.045em; font-weight: 760; line-height: 1.08; padding-bottom: .25rem; }
+h2, h3 { color: #176B78; letter-spacing: -0.025em; font-weight: 680; }
+p, li, label, [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"] { color: var(--obsidian); }
 [data-testid="stCaptionContainer"], .stCaption { color: var(--muted); }
-[data-testid="stTabs"] { margin-top: .6rem; border-bottom: 1px solid var(--line); }
+[data-testid="stTabs"] { margin-top: .6rem; border-bottom: 1px solid var(--warm-line); }
 [data-testid="stTabs"] button[role="tab"] {
-  color: #B9C7D8; font-weight: 650; padding: .75rem 1rem;
+  color: #526174; font-weight: 650; padding: .75rem 1rem;
   border-radius: 9px 9px 0 0; transition: background .18s ease, color .18s ease;
 }
-[data-testid="stTabs"] button[role="tab"]:hover { background: rgba(56,189,248,.10); color: var(--ice-blue); }
-[data-testid="stTabs"] button[aria-selected="true"] { color: var(--teal); border-bottom-color: var(--ice-blue); }
+[data-testid="stTabs"] button[role="tab"]:hover { background: rgba(56,189,248,.12); color: #176B91; }
+[data-testid="stTabs"] button[aria-selected="true"] { color: #087F78; border-bottom-color: var(--teal); }
 [data-testid="stMetric"] {
-  background: linear-gradient(145deg, rgba(29,43,66,.96), rgba(23,35,56,.96));
-  border: 1px solid var(--line); border-top: 3px solid var(--teal);
-  padding: 1rem 1.05rem; border-radius: 13px;
-  box-shadow: 0 5px 18px rgba(0,0,0,.16);
+  background: linear-gradient(145deg, #172338, #0F172A);
+  color: var(--frost); border: 1px solid rgba(148,163,184,.24);
+  border-top: 3px solid var(--teal); padding: 1rem 1.05rem;
+  border-radius: 13px; box-shadow: 0 7px 20px rgba(15,23,42,.12);
 }
-[data-testid="stMetricLabel"] { color: var(--muted); font-weight: 600; }
+[data-testid="stMetricLabel"] { color: #B8C5D6; font-weight: 600; }
 [data-testid="stMetricValue"] { color: var(--frost); font-weight: 740; letter-spacing: -.035em; }
 [data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #101C30, #14243A 68%, #172A40);
-  border-right: 1px solid var(--line);
+  background: linear-gradient(180deg, #0F172A, #142238 72%, #182B40);
+  border-right: 1px solid rgba(148,163,184,.20);
 }
+[data-testid="stSidebar"] p, [data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { color: var(--frost); }
 [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 { color: var(--teal); }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: #A7B4C7; }
 .stButton > button, .stDownloadButton > button {
-  color: var(--frost); background: #1A2940;
-  border-radius: 10px; font-weight: 650; border: 1px solid rgba(56,189,248,.34);
+  color: var(--obsidian); background: #FAF9F5;
+  border-radius: 10px; font-weight: 650; border: 1px solid #C9D6D9;
   transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 .stButton > button:hover, .stDownloadButton > button:hover {
-  color: #FFFFFF; transform: translateY(-1px); border-color: var(--teal);
-  box-shadow: 0 5px 16px rgba(45,212,191,.13);
+  color: var(--obsidian); transform: translateY(-1px); border-color: var(--teal);
+  box-shadow: 0 5px 16px rgba(45,212,191,.15);
 }
 .stButton > button[kind="primary"] {
-  background: linear-gradient(100deg, #087E91, #176A91);
-  border: 1px solid rgba(56,189,248,.42); color: #FFFFFF;
+  background: linear-gradient(100deg, #0F172A, #174A63);
+  border: 1px solid rgba(56,189,248,.55); color: #FFFFFF;
 }
-[data-testid="stDataFrame"], [data-testid="stTable"] { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
-[data-testid="stExpander"] { border: 1px solid var(--line); border-radius: 11px; background: rgba(23,35,56,.72); }
+[data-testid="stDataFrame"], [data-testid="stTable"] { border: 1px solid var(--warm-line); border-radius: 11px; overflow: hidden; }
+[data-testid="stExpander"] { border: 1px solid var(--warm-line); border-radius: 11px; background: rgba(250,249,245,.82); }
 [data-testid="stAlert"] { border-radius: 11px; }
-[data-testid="stPlotlyChart"], [data-testid="stImage"] { border-radius: 12px; overflow: hidden; }
 [data-baseweb="select"] > div, [data-baseweb="input"] > div, [data-baseweb="textarea"] > div {
-  background: #17263C; border-color: rgba(148,163,184,.34); color: var(--frost);
+  background: #FAF9F5; border-color: #C9D6D9; color: var(--obsidian);
 }
-[data-baseweb="popover"], [data-baseweb="menu"] { background: #17263C; }
-hr { border-color: var(--line); }
+[data-baseweb="popover"], [data-baseweb="menu"] { background: #FAF9F5; color: var(--obsidian); }
+hr { border-color: var(--warm-line); }
 @media (max-width: 700px) {
   .block-container { padding-top: 1.2rem; }
   h1 { font-size: 2rem; }
