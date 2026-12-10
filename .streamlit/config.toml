@@ -4,3 +4,11 @@ port = 8501
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#2DD4BF"
+backgroundColor = "#F3F1EB"
+secondaryBackgroundColor = "#FAF9F5"
+textColor = "#0F172A"
+font = "sans serif"
