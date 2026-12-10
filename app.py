@@ -135,7 +135,8 @@ tabs = st.tabs(["Overview", "Differential expression", "Classification", "Gene p
 
 with tabs[0]:
     st.subheader("Project overview")
-    st.markdown("**Research question**  \\nWhich expression changes and biological annotations distinguish severe COVID-19 samples from healthy controls in the selected public RNA-seq dataset?")
+    st.markdown("**Research question**")
+    st.write("Which expression changes and biological annotations distinguish severe COVID-19 samples from healthy controls in the selected public RNA-seq dataset?")
     c1,c2,c3,c4 = st.columns(4)
     c1.metric("Samples", f"{len(meta)}")
     c2.metric("Genes in matrix", f"{counts.shape[0]:,}")
@@ -264,8 +265,8 @@ with tabs[2]:
             m2.metric("Mean fold balanced accuracy", f"{metrics['balanced_accuracy']:.3f}")
             m3.metric("Mean fold F1", f"{metrics['f1']:.3f}")
             m4.metric("Mean fold ROC-AUC", f"{metrics['roc_auc']:.3f}")
-            m5.metric("Pooled out-of-fold AUC", f"{metrics['pooled_oof_roc_auc']:.3f}")
-            st.caption("The metric cards show mean scores across the five test folds. The confusion matrix and ROC curve below use pooled out-of-fold predictions.")
+            m5.metric("Pooled out-of-fold ROC-AUC", f"{metrics['pooled_oof_roc_auc']:.3f}")
+            st.caption(f"The metric cards show mean scores across the {n_splits} test folds. The confusion matrix and ROC curve below use pooled out-of-fold predictions.")
             fig, ax = plt.subplots(figsize=(5,4))
             ConfusionMatrixDisplay(confusion_matrix(labels, pred, labels=[0,1], normalize="true"), display_labels=["Control","Severe COVID-19"]).plot(ax=ax, cmap="Blues", values_format=".2f", colorbar=False)
             ax.set_title("Out-of-fold confusion matrix (row-normalised)")
@@ -275,7 +276,7 @@ with tabs[2]:
             ax.plot([0,1],[0,1],"--",color="grey")
             ax.set_title("Pooled out-of-fold ROC curve")
             st.pyplot(fig); plt.close(fig)
-            st.caption("The plotted curve and pooled AUC use the same out-of-fold predictions. Mean fold ROC-AUC is a separate summary that averages the five fold-level AUC values; it can differ from the pooled value.")
+            st.caption(f"The plotted curve and pooled AUC use the same out-of-fold predictions. Mean fold ROC-AUC averages the {n_splits} fold-level AUC values and can differ from the pooled value.")
             # Selected genes from final full-data fit; explicitly descriptive, not unbiased feature validation.
             selected_idx = final_model.named_steps["select"].get_support(indices=True)
             selected_genes = logcpm.index[selected_idx].astype(str).tolist()
