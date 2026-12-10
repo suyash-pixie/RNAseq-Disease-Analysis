@@ -536,13 +536,39 @@ with tabs[5]:
                 if not sig_enrichment.empty:
                     top_terms = sig_enrichment.nsmallest(15, fdr_col).sort_values(fdr_col, ascending=True)
                     top_terms["minus_log10_fdr"] = -np.log10(top_terms[fdr_col].clip(lower=1e-300))
-                    fig, ax = plt.subplots(figsize=(10, 7))
-                    ax.barh(top_terms[desc_col][::-1], top_terms["minus_log10_fdr"][::-1])
-                    ax.set_xlabel("-log10(BH-adjusted p-value)")
-                    ax.set_ylabel("Enriched term")
-                    ax.set_title(f"Top enriched terms — {ontology} ({gene_group})")
-                    fig.tight_layout()
-                    st.pyplot(fig)
+
+                    # Wrap long ontology labels so they do not consume the plotting area.
+                    import textwrap
+                    wrapped_labels = [
+                        textwrap.fill(str(term), width=46, break_long_words=False)
+                        for term in top_terms[desc_col]
+                    ]
+
+                    fig, ax = plt.subplots(figsize=(12, max(7.5, 0.62 * len(top_terms))))
+                    bars = ax.barh(
+                        wrapped_labels[::-1],
+                        top_terms["minus_log10_fdr"][::-1],
+                        color="#55C6B2",
+                        edgecolor="#2E8F83",
+                        linewidth=0.7,
+                        height=0.68,
+                    )
+                    ax.set_xlabel("-log10(BH-adjusted p-value)", labelpad=10, fontsize=10)
+                    ax.set_ylabel("")
+                    ax.set_title(
+                        f"Top enriched terms — {ontology} ({gene_group})",
+                        loc="left", fontsize=13, fontweight="bold", pad=16,
+                    )
+                    ax.grid(axis="x", linestyle="--", linewidth=0.7, alpha=0.25)
+                    ax.set_axisbelow(True)
+                    ax.spines["top"].set_visible(False)
+                    ax.spines["right"].set_visible(False)
+                    ax.spines["left"].set_visible(False)
+                    ax.tick_params(axis="y", length=0, labelsize=8.5, pad=8)
+                    ax.tick_params(axis="x", labelsize=9)
+                    ax.margins(x=0.06, y=0.025)
+                    fig.subplots_adjust(left=0.43, right=0.97, top=0.91, bottom=0.11)
+                    st.pyplot(fig, use_container_width=True)
                     plt.close(fig)
                     st.dataframe(sig_enrichment.sort_values(fdr_col), use_container_width=True)
                 else:
