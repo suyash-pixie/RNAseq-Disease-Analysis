@@ -48,7 +48,7 @@ Then open http://localhost:8501.
 
 ### Classification
 
-The app converts counts to log2(CPM + 1), then evaluates either class-balanced logistic regression or random forest with stratified cross-validation. `SelectKBest` feature selection is part of the sklearn pipeline, so it is refitted within each training fold. The app reports accuracy, balanced accuracy, F1, ROC-AUC, an out-of-fold confusion matrix and ROC curve. It then fits a final model on all supplied samples and offers it for download.
+The app converts counts to log2(CPM + 1), then evaluates either class-balanced logistic regression or random forest with stratified cross-validation. `SelectKBest` feature selection is part of the sklearn pipeline, so it is refitted within each training fold. The app reports mean fold-wise accuracy, balanced accuracy, F1 and ROC-AUC, alongside an out-of-fold confusion matrix and a ROC curve calculated from pooled out-of-fold probabilities. The pooled ROC-curve AUC can differ from the mean of fold-wise ROC-AUC values. It then fits a final model on all supplied samples and offers it for download.
 
 The app also accepts a new raw-count matrix for prediction with a bundled model, provided the expected gene IDs and compatible count processing are present. The final model is a research demonstration, not a clinically validated diagnostic. The cohort is small and imbalanced (10 controls and 44 severe cases); cross-validation estimates are uncertain and external validation is required. The selected features from the final all-sample fit are descriptive and are not an unbiased feature-discovery result.
 
