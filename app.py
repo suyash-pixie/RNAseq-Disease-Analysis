@@ -24,9 +24,18 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 RESULTS = DATA / "results_NCBI"
 
-st.set_page_config(page_title="RNA-Seq Disease Analysis", page_icon="🧬", layout="wide")
-st.title("🧬 RNA-Seq Disease Analysis Platform")
-st.caption("GSE171110 · Severe COVID-19 vs healthy controls · Statistical analysis + exploratory machine learning")
+st.set_page_config(page_title="Severe COVID-19 | RNA-Seq Explorer", page_icon="🧬", layout="wide")
+st.markdown("""
+<style>
+h1 { letter-spacing: -0.035em; font-weight: 680; }
+[data-testid="stTabs"] button[role="tab"] { font-weight: 600; padding-top: .65rem; padding-bottom: .65rem; }
+[data-testid="stTabs"] button[aria-selected="true"] { color: #78B7AD; border-bottom-color: #78B7AD; }
+[data-testid="stMetric"] { background: rgba(120,183,173,.055); border: 1px solid rgba(120,183,173,.22); padding: .7rem .85rem; border-radius: 8px; }
+[data-testid="stMetricLabel"] { color: #AEB8C2; }
+</style>
+""", unsafe_allow_html=True)
+st.title("Severe COVID-19 | RNA-Seq Explorer")
+st.caption("GSE171110 · 54 samples · Differential expression, model evaluation and pathway analysis")
 
 @st.cache_data(show_spinner=False)
 def load_default():
@@ -43,14 +52,17 @@ def parse_uploads(count_file, meta_file, deg_file):
     return counts, meta, deg
 
 with st.sidebar:
-    st.header("Data source")
-    use_uploaded = st.toggle("Use my own files", value=False)
+    st.header("Analysis input")
+    use_uploaded = st.toggle("Use a custom dataset", value=False)
     if use_uploaded:
         count_file = st.file_uploader("Gene counts TSV (genes × samples)", type=["tsv", "txt"])
         meta_file = st.file_uploader("Metadata TSV", type=["tsv", "txt"])
         deg_file = st.file_uploader("Optional DEG CSV", type=["csv"])
     st.divider()
-    st.caption("Bundled demonstration dataset: NCBI reprocessed counts for GSE171110.")
+    if use_uploaded:
+        st.caption("Custom counts and metadata replace the built-in inputs. The app does not rerun edgeR/limma or recalculate the bundled GO/KEGG results.")
+    else:
+        st.caption("Default dataset: NCBI reprocessed GSE171110 counts (54 samples).")
 
 try:
     if use_uploaded:
@@ -108,7 +120,7 @@ n_control = int((meta.condition == "Control").sum())
 n_case = int((meta.condition == "Severe_COVID19").sum())
 
 # Main tabs
-tabs = st.tabs(["Overview", "Differential expression", "AI classification", "Gene prioritisation", "Data & methods", "Functional enrichment"])
+tabs = st.tabs(["Overview", "Differential expression", "Classification", "Gene prioritisation", "Data checks & methods", "GO & KEGG enrichment"])
 
 with tabs[0]:
     st.subheader("Project overview")
@@ -117,15 +129,14 @@ with tabs[0]:
     c2.metric("Genes in matrix", f"{counts.shape[0]:,}")
     c3.metric("Healthy controls", n_control)
     c4.metric("Severe COVID-19", n_case)
-    st.markdown("This platform combines a precomputed edgeR/limma-voom differential-expression result with exploratory machine-learning models trained on the aligned NCBI integer count matrix.")
+    st.markdown("This project compares healthy controls with severe COVID-19 samples using the GSE171110 count matrix. The differential-expression results are precomputed; the classification module runs its cross-validation workflow when requested.")
     if not deg.empty and {"adj.P.Val", "logFC", "significance"}.issubset(deg.columns):
         sig = deg[(deg["adj.P.Val"] < 0.05) & (deg["logFC"].abs() >= 1)]
         a,b,c = st.columns(3)
         a.metric("Significant DEGs", f"{len(sig):,}")
         b.metric("Upregulated", f"{(sig.logFC > 0).sum():,}")
         c.metric("Downregulated", f"{(sig.logFC < 0).sum():,}")
-    if (RESULTS / "volcano_NCBI.png").exists():
-        st.image(str(RESULTS / "volcano_NCBI.png"), caption="Volcano plot from the bundled NCBI differential-expression analysis", use_container_width=True)
+    st.caption("Use the Differential expression tab to inspect the volcano plot, apply thresholds and review the PCA and heatmap.")
 
 
 with tabs[1]:
@@ -153,12 +164,15 @@ with tabs[1]:
             plt.close(fig)
         st.dataframe(filt.sort_values("adj.P.Val").head(500), use_container_width=True)
         st.download_button("Download filtered DEG table", filt.to_csv(index=False), "filtered_DEGs.csv", "text/csv")
-        for fn, cap in [("PCA_NCBI.png","PCA"),("top30_heatmap_NCBI.png","Top 30 gene heatmap")]:
-            if (RESULTS/fn).exists():
-                st.image(str(RESULTS/fn), caption=cap, use_container_width=True)
+        if not use_uploaded:
+            for fn, cap in [("PCA_NCBI.png","PCA of the bundled GSE171110 samples"),("top30_heatmap_NCBI.png","Top 30 genes in the bundled GSE171110 analysis")]:
+                if (RESULTS/fn).exists():
+                    st.image(str(RESULTS/fn), caption=cap, use_container_width=True)
+        else:
+            st.caption("The PCA and heatmap shown with the default dataset are not regenerated for custom uploads.")
 
 with tabs[2]:
-    st.subheader("AI module 1 — disease classification")
+    st.subheader("Classification model evaluation")
     st.write("Models estimate whether a sample resembles the Control or Severe_COVID19 group based on expression features. All feature selection and scaling occur within cross-validation folds to reduce information leakage.")
     st.caption("Exploratory cohort classifier only. Cross-validation estimates may be unstable with 10 controls and 44 cases.")
     if not use_uploaded:
@@ -227,7 +241,7 @@ with tabs[2]:
             m1.metric("CV accuracy", f"{metrics['accuracy']:.3f}")
             m2.metric("CV balanced accuracy", f"{metrics['balanced_accuracy']:.3f}")
             m3.metric("CV F1", f"{metrics['f1']:.3f}")
-            m4.metric("CV ROC-AUC", f"{metrics['roc_auc']:.3f}")
+            m4.metric("Mean fold ROC-AUC", f"{metrics['roc_auc']:.3f}")
             fig, ax = plt.subplots(figsize=(5,4))
             ConfusionMatrixDisplay(confusion_matrix(labels, pred, labels=[0,1], normalize="true"), display_labels=["Control","Severe COVID-19"]).plot(ax=ax, cmap="Blues", values_format=".2f", colorbar=False)
             ax.set_title("Out-of-fold confusion matrix (row-normalised)")
@@ -237,6 +251,7 @@ with tabs[2]:
             ax.plot([0,1],[0,1],"--",color="grey")
             ax.set_title("Out-of-fold ROC curve")
             st.pyplot(fig); plt.close(fig)
+            st.caption("The ROC curve uses pooled out-of-fold predictions. The metric above is the mean of fold-wise ROC-AUC values, so the two AUC values can differ.")
             # Selected genes from final full-data fit; explicitly descriptive, not unbiased feature validation.
             selected_idx = final_model.named_steps["select"].get_support(indices=True)
             selected_genes = logcpm.index[selected_idx].astype(str).tolist()
@@ -250,7 +265,7 @@ with tabs[2]:
             st.download_button("Download CV metrics", pd.DataFrame([metrics]).to_csv(index=False), "classifier_cv_metrics.csv", "text/csv")
 
 with tabs[3]:
-    st.subheader("AI module 2 — disease-associated gene prioritisation")
+    st.subheader("Gene prioritisation")
     st.write("Ranks genes using statistical evidence and effect size from the differential-expression table. This is a prioritisation aid, not proof of causality or a biomarker claim.")
     if deg.empty or not {"gene_id","logFC","adj.P.Val"}.issubset(deg.columns):
         st.info("Upload a compatible DEG CSV to enable gene prioritisation.")
@@ -339,7 +354,7 @@ with tabs[3]:
             st.info("Click **Calculate ML-assisted gene ranking** to combine differential-expression evidence with model-derived feature importance.")
 
 with tabs[4]:
-    st.subheader("Data validation and methods")
+    st.subheader("Data checks and methods")
     st.markdown("**Input validation performed in the app**")
     checks = {
         "Unique metadata GEO accessions": bool(meta.geo_accession.is_unique),
@@ -351,17 +366,19 @@ with tabs[4]:
     for name, ok in checks.items():
         st.write(("✅ " if ok else "❌ ")+name)
     st.markdown("**Methods**")
-    st.markdown("- Differential expression: precomputed edgeR/limma-voom table bundled with the project; the app does not rerun R differential expression.\n- Machine-learning input: log2(CPM + 1) calculated from the integer count matrix.\n- Classifier evaluation: stratified cross-validation with feature selection performed within each fold.\n- Gene prioritisation: transparent percentile combination of adjusted p-value evidence and absolute log2 fold change.\n- Gene identifiers: Entrez Gene IDs; no unverified symbol mapping is performed.")
+    st.markdown("- Differential expression: precomputed edgeR/limma-voom table bundled with the project; the app does not rerun R differential expression.\n- Machine-learning input: log2(CPM + 1) calculated from the integer count matrix.\n- Classifier evaluation: stratified cross-validation with feature selection performed within each fold.\n- Gene prioritisation: percentile-based score combining adjusted p-value rank (40%), absolute log2 fold-change rank (30%) and model-importance rank (30%).\n- Gene identifiers: Entrez Gene IDs; no unverified symbol mapping is performed.")
     st.markdown("**Important limitations**")
     st.markdown("- Only 54 samples are available (10 controls, 44 severe COVID-19); class imbalance and small sample size make model metrics uncertain.\n- No independent external validation cohort is bundled.\n- A classifier can learn cohort/batch effects rather than disease biology.\n- Gene prioritisation does not establish causality.\n- Functional enrichment was performed separately using the NCBI-based differential-expression results.")
     st.markdown("**Study accession:** [GSE171110](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE171110)")
 
 with tabs[5]:
-    st.subheader("Verified functional enrichment analysis")
+    st.subheader("GO and KEGG enrichment results")
     st.write(
-        "GO Biological Process, Molecular Function, Cellular Component and KEGG "
-        "enrichment calculated from the NCBI-based GSE171110 differential-expression results."
+        "GO Biological Process, Molecular Function, Cellular Component and KEGG results "
+        "from the bundled NCBI-based GSE171110 differential-expression analysis."
     )
+    if use_uploaded:
+        st.info("These enrichment results belong to the bundled GSE171110 analysis. Uploading a custom dataset does not recalculate them.")
 
     enrichment_archive = ROOT / "NCBI_verified_enrichment_results.zip"
     enrichment_map = {
