@@ -80,6 +80,9 @@ except Exception as e:
 # Standardise identifiers and enforce sample alignment.
 counts.index = counts.index.astype(str)
 counts.columns = counts.columns.astype(str)
+if counts.index.duplicated().any():
+    st.error("The count matrix contains duplicate gene identifiers. Keep one row per gene before uploading.")
+    st.stop()
 meta = meta.copy()
 required_meta = {"geo_accession", "condition"}
 if not required_meta.issubset(meta.columns):
@@ -95,6 +98,8 @@ extra = sorted(set(counts.columns) - set(meta.geo_accession))
 if missing:
     st.error(f"Samples in metadata missing from count matrix: {missing[:10]}")
     st.stop()
+if extra:
+    st.warning(f"{len(extra)} count-matrix sample column(s) are not listed in the metadata and will be excluded.")
 counts = counts.loc[:, meta.geo_accession.tolist()]
 counts = counts.apply(pd.to_numeric, errors="coerce")
 if counts.isna().any().any() or (counts < 0).any().any():
@@ -104,6 +109,10 @@ if not np.allclose(counts.to_numpy(), np.round(counts.to_numpy())):
     st.error("The selected matrix contains non-integer values. Use an appropriate count model or a validated normalised-expression workflow.")
     st.stop()
 counts = counts.round().astype(np.int64)
+zero_samples = counts.columns[counts.sum(axis=0) == 0].tolist()
+if zero_samples:
+    st.error(f"These samples have zero total counts and cannot be normalised: {zero_samples[:10]}")
+    st.stop()
 classes = sorted(meta.condition.unique())
 if set(classes) != {"Control", "Severe_COVID19"}:
     st.error("This application currently expects exactly Control and Severe_COVID19 conditions.")
@@ -191,9 +200,13 @@ with tabs[2]:
             try:
                 new_counts = pd.read_csv(pred_file, sep="\t", index_col=0)
                 new_counts.index = new_counts.index.astype(str)
+                if new_counts.index.duplicated().any():
+                    raise ValueError("Uploaded matrix contains duplicate gene identifiers.")
                 new_counts = new_counts.apply(pd.to_numeric, errors="coerce")
                 if new_counts.isna().any().any() or (new_counts < 0).any().any() or not np.allclose(new_counts.to_numpy(), np.round(new_counts.to_numpy())):
                     raise ValueError("Uploaded matrix must contain non-negative integer raw counts only.")
+                if (new_counts.sum(axis=0) == 0).any():
+                    raise ValueError("Every uploaded sample must have a non-zero total count.")
                 model_file = ROOT / "models" / ("logistic_regression.joblib" if pred_model == "Logistic regression" else "random_forest.joblib")
                 model_bundle = joblib.load(model_file)
                 required_ids = model_bundle["feature_ids"]
@@ -358,10 +371,12 @@ with tabs[4]:
     st.subheader("Data checks and methods")
     st.markdown("**Input validation performed in the app**")
     checks = {
+        "Unique gene identifiers": bool(counts.index.is_unique),
         "Unique metadata GEO accessions": bool(meta.geo_accession.is_unique),
         "All metadata samples found in matrix": len(missing)==0,
         "No missing count values": not counts.isna().any().any(),
         "Non-negative integer counts": bool((counts.to_numpy() >= 0).all() and np.allclose(counts.to_numpy(), np.round(counts.to_numpy()))),
+        "No zero-count samples": bool((counts.sum(axis=0) > 0).all()),
         "Expected two study groups": set(classes)=={"Control","Severe_COVID19"}
     }
     for name, ok in checks.items():
